@@ -154,7 +154,7 @@ const UI_TEXT = {
     btnAccess: 'Access',
     btnAddClass: '+ Class',
     btnReport: 'Report',
-    btnLogin: 'Login',
+    btnLogin: 'WhatsApp',
     btnUnlock: 'Unlock',
     addClassesModalTitle: 'Assign Additional Classes',
     addClassesModalDesc: 'Select extra classes for this student and choose their payment card type for each class.',
@@ -463,7 +463,7 @@ const UI_TEXT = {
     btnAccess: 'அணுகல்',
     btnAddClass: '+ வகுப்பு',
     btnReport: 'அறிக்கை',
-    btnLogin: 'உள்நுழைவு',
+    btnLogin: 'WhatsApp',
     btnUnlock: 'பூட்டு நீக்கு',
     addClassesModalTitle: 'கூடுதல் வகுப்புகளை இணை',
     addClassesModalDesc: 'இந்த மாணவருக்குப் புதிய வகுப்புகளையும் அவற்றின் கட்டண வகையையும் தேர்ந்தெடுக்கவும்.',
@@ -659,8 +659,8 @@ const UI_TEXT = {
 } as const;
 
 function getColomboDateInfo() {
-  const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Colombo' }); // 'YYYY-MM-DD'
-  const currentMonth = todayStr.slice(0, 7); // 'YYYY-MM'
+  const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Colombo' });
+  const currentMonth = todayStr.slice(0, 7);
   const dayOfMonth = Number(todayStr.slice(8, 10));
   return { todayStr, currentMonth, dayOfMonth };
 }
@@ -789,6 +789,17 @@ export default function TeacherMasterDashboard() {
   const [enrollClassSelections, setEnrollClassSelections] = useState<Record<string, PaymentType>>({});
   const [isEnrollingStudent, setIsEnrollingStudent] = useState(false);
 
+  // Generated Student Credentials Modal State (for instant WhatsApp redirect & Copy)
+  const [generatedCredModal, setGeneratedCredModal] = useState<{
+    studentName: string;
+    whatsappNumber: string;
+    indexNumber: string;
+    password: string;
+    courseNames: string;
+    messageText: string;
+    whatsappUrl: string;
+  } | null>(null);
+
   const [materialTitle, setMaterialTitle] = useState('');
   const [materialFile, setMaterialFile] = useState<File | null>(null);
   const [isUploadingMaterial, setIsUploadingMaterial] = useState(false);
@@ -815,6 +826,66 @@ export default function TeacherMasterDashboard() {
   const [sampleAnswer, setSampleAnswer] = useState('');
   const [qMarks, setQMarks] = useState('10');
   const [isPublishingQuiz, setIsPublishingQuiz] = useState(false);
+
+  const formatSriLankaWhatsAppUrl = (phone: string, text: string) => {
+    let digits = (phone || '').replace(/\D/g, '');
+    if (digits.startsWith('0')) {
+      digits = '94' + digits.slice(1);
+    } else if (digits.length === 9 && digits.startsWith('7')) {
+      digits = '94' + digits;
+    }
+    const encoded = encodeURIComponent(text);
+    return digits ? `https://wa.me/${digits}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
+  };
+
+  const buildStudentWelcomeMessage = (
+    stuName: string,
+    indexNo: string,
+    pass: string,
+    courseNames: string
+  ) => {
+    const portalUrl = `${window.location.origin}/student`;
+    if (lang === 'ta') {
+      return (
+        `🎓 *Science Hub - Jaffna | மாணவர் கற்றல் தளம் (LMS)*\n\n` +
+        `வணக்கம் *${stuName}*,\n` +
+        `*${courseNames}* வகுப்பிற்கான உங்கள் உத்தியோகபூர்வ LMS கணக்கு வெற்றிகரமாக உருவாக்கப்பட்டுள்ளது.\n\n` +
+        `✨ *இந்த LMS தளத்தின் ஊடாக நீங்கள் பெறக்கூடிய வசதிகள்:*\n` +
+        `• நேரடி Zoom வகுப்புகளில் பாதுகாப்பாக இணைதல் (Live Classes)\n` +
+        `• தவறவிட்ட பாடங்களின் வீடியோ பதிவுகளைப் பார்த்தல் (Recordings)\n` +
+        `• பாடக் குறிப்புகள் மற்றும் பயிற்சித் தாள்களைப் பதிவிறக்குதல் (Tutes & PDFs)\n` +
+        `• இணையவழிப் பரீட்சைகள் மற்றும் மாதாந்த முன்னேற்ற அறிக்கைகளைப் பார்த்தல்\n\n` +
+        `🔐 *உங்கள் உள்நுழைவு விவரங்கள் (Login Credentials):*\n` +
+        `🌐 *Student Portal:* ${portalUrl}\n` +
+        `👤 *Username (Index No):* ${indexNo}\n` +
+        `🔑 *Password:* ${pass}\n\n` +
+        `📲 *உள்நுழையும் முறை (How to Login):*\n` +
+        `1. மேலே உள்ள Student Portal இணைப்பை (Link) கிளிக் செய்யவும்.\n` +
+        `2. உங்கள் Username மற்றும் Password-ஐ உள்ளிட்டு Sign In செய்யவும்.\n\n` +
+        `⚠️ *முக்கிய குறிப்பு:* பாதுகாப்பிற்காக நீங்கள் முதலில் உள்நுழையும் சாதனத்துடன் (Phone / Laptop) மட்டுமே உங்கள் கணக்கு இணைக்கப்படும்.`
+      );
+    }
+
+    return (
+      `🎓 *Science Hub - Jaffna | Official Student LMS Portal*\n\n` +
+      `Hello *${stuName}*,\n` +
+      `Welcome! Your official Smart Learning Management System (LMS) account for *${courseNames}* has been activated.\n\n` +
+      `✨ *What you can access inside the LMS:*\n` +
+      `• Join protected Live Zoom Classes directly with 1-click\n` +
+      `• Watch missed lesson recordings anytime (HD Video Vault)\n` +
+      `• Download class Tutes, Study Notes & Past Papers (PDFs)\n` +
+      `• Take Online Exams & view your Parent Progress Reports\n\n` +
+      `🔐 *Your Login Credentials:*\n` +
+      `🌐 *Student Portal:* ${portalUrl}\n` +
+      `👤 *Username (Index No):* ${indexNo}\n` +
+      `🔑 *Password:* ${pass}\n\n` +
+      `📲 *How to Log In:*\n` +
+      `1. Tap the Student Portal link above.\n` +
+      `2. Enter your *Username (Index No)* and *Password*.\n` +
+      `3. Click *Sign In* to enter your class dashboard.\n\n` +
+      `⚠️ *Security Notice:* Your account is protected with 1-Device Lock and will automatically bind to the first phone or computer you log in from.`
+    );
+  };
 
   useEffect(() => {
     const savedLang = localStorage.getItem('lms_teacher_lang');
@@ -893,7 +964,6 @@ export default function TeacherMasterDashboard() {
     setLoading(false);
   };
 
-  // Load all students & enrollments globally for the top Student Management tab
   const loadGlobalStudentsDirectory = async (courseListParam?: any[]) => {
     const activeCoursesList = courseListParam || courses;
     const courseTitleMap = new Map(activeCoursesList.map((c: any) => [String(c.id), c.title]));
@@ -923,7 +993,6 @@ export default function TeacherMasterDashboard() {
     }
   };
 
-  // Load students for a specific Physical Class selected inside Top Student Management -> Physical Class
   const loadPhysicalClassStudents = async (courseId: string) => {
     if (!courseId) {
       setPhysicalCourseStudents([]);
@@ -1090,7 +1159,6 @@ export default function TeacherMasterDashboard() {
       .order('submitted_at', { ascending: false });
     if (slp) setSlips(slp);
 
-    // Fetch enrollments & students directly to avoid foreign key join cache errors
     const { data: rawEnr, error: rawEnrErr } = await supabase
       .from('enrollments')
       .select('*')
@@ -1163,7 +1231,6 @@ export default function TeacherMasterDashboard() {
     if (qz) setQuizzes(qz);
   };
 
-  // Toggle class checkbox during new student enrollment
   const handleToggleEnrollClass = (cId: string) => {
     setEnrollClassSelections((prev) => {
       const next = { ...prev };
@@ -1183,7 +1250,6 @@ export default function TeacherMasterDashboard() {
     }));
   };
 
-  // Open Assign Additional Classes Modal for an existing student
   const handleOpenAssignClassesModal = async (student: any) => {
     setSelectedStudentForClasses(student);
     setExtraClassSelections({});
@@ -1248,7 +1314,6 @@ export default function TeacherMasterDashboard() {
     }
   };
 
-  // Flexible Payment & Access Override Handlers
   const handleOpenAccessModal = (student: any, fallbackCourseId?: string) => {
     const info = getColomboDateInfo();
     const defaultMonth = info.dayOfMonth >= 25 ? getSelectableBillingMonths(info.currentMonth)[2] || info.currentMonth : info.currentMonth;
@@ -1361,7 +1426,6 @@ export default function TeacherMasterDashboard() {
     }
   };
 
-  // Student Performance Report Viewer Logic
   const handleOpenStudentReport = async (student: any) => {
     setSelectedStudentForReport(student);
     setExpandedSubmissionId(null);
@@ -1860,7 +1924,6 @@ export default function TeacherMasterDashboard() {
       const cleanIndex = studentIndex.trim();
       const cleanPhone = studentPhone.trim() || '0770000000';
 
-      // Check if an existing student matches the typed index number
       let targetStudent: any = null;
       if (cleanIndex) {
         const { data: existingByIndex } = await supabase
@@ -1898,7 +1961,6 @@ export default function TeacherMasterDashboard() {
         targetStudent = newStu;
       }
 
-      // Check existing enrollments for this student to avoid duplicates
       const { data: alreadyEnrolled } = await supabase
         .from('enrollments')
         .select('course_id')
@@ -1941,26 +2003,26 @@ export default function TeacherMasterDashboard() {
       }
 
       const finalPass = targetStudent.password || autoPassword;
-      const credText = lang === 'ta'
-        ? `🎓 *Science Hub - Jaffna (${enrolledCourseNames}) வகுப்பிற்கு நல்வரவு!*\n\n` +
-          `உங்கள் மாணவர் போர்டல் உள்நுழைவு விவரங்கள்:\n` +
-          `🔗 மாணவர் போர்டல்: ${window.location.origin}/student\n` +
-          `👤 பயனர்பெயர் (Index No): *${targetStudent.index_number}*\n` +
-          `🔑 கடவுச்சொல்: *${finalPass}*\n\n` +
-          `⚠️ உங்கள் தொலைபேசி அல்லது கணினியில் இந்த விவரங்களைப் பயன்படுத்தி உள்நுழையவும். (நீங்கள் முதலில் உள்நுழையும் சாதனத்துடன் உங்கள் கணக்கு பூட்டப்படும்.)`
-        : `🎓 *Welcome to Science Hub - Jaffna (${enrolledCourseNames})*\n\n` +
-          `Your Student Portal Login Details:\n` +
-          `🔗 Student Portal: ${window.location.origin}/student\n` +
-          `👤 Username (Index No): *${targetStudent.index_number}*\n` +
-          `🔑 Password: *${finalPass}*\n\n` +
-          `⚠️ Please log in using these details on your phone or computer. (Your account will be locked to the first device you log in from.)`;
-
-      navigator.clipboard.writeText(credText);
-      alert(
-        lang === 'ta'
-          ? `மாணவர் வெற்றிகரமாக இணைக்கப்பட்டார்! (${targetEnrollments.length} வகுப்புகள்)\n\nபயனர்பெயர்: ${targetStudent.index_number}\nகடவுச்சொல்: ${finalPass}\n\n(WhatsApp உள்நுழைவுச் செய்தி நகலெடுக்கப்பட்டுள்ளது)`
-          : `Student enrolled successfully into ${targetEnrollments.length} class(es)!\n\nUsername: ${targetStudent.index_number}\nPassword: ${finalPass}\n\n(WhatsApp Login Message has been copied to your clipboard)`
+      const credText = buildStudentWelcomeMessage(
+        targetStudent.full_name,
+        targetStudent.index_number,
+        finalPass,
+        enrolledCourseNames
       );
+      const waUrl = formatSriLankaWhatsAppUrl(targetStudent.whatsapp_number, credText);
+
+      navigator.clipboard?.writeText(credText).catch(() => {});
+      setGeneratedCredModal({
+        studentName: targetStudent.full_name,
+        whatsappNumber: targetStudent.whatsapp_number,
+        indexNumber: targetStudent.index_number,
+        password: finalPass,
+        courseNames: enrolledCourseNames,
+        messageText: credText,
+        whatsappUrl: waUrl
+      });
+
+      window.open(waUrl, '_blank', 'noopener,noreferrer');
     } catch (err: any) {
       alert('Enrollment Error: ' + (err?.message || 'An error occurred'));
     } finally {
@@ -1974,26 +2036,26 @@ export default function TeacherMasterDashboard() {
       selectedCourse?.title ||
       (st.enrollmentsList?.map((e: any) => e.course_title).join(', ') || 'Science Hub - Jaffna');
     const finalPass = st.password || st.whatsapp_number || '123456';
-    const credText = lang === 'ta'
-      ? `🎓 *Science Hub - Jaffna (${titleLabel}) வகுப்பிற்கு நல்வரவு!*\n\n` +
-        `உங்கள் மாணவர் போர்டல் உள்நுழைவு விவரங்கள்:\n` +
-        `🔗 மாணவர் போர்டல்: ${window.location.origin}/student\n` +
-        `👤 பயனர்பெயர் (Index No): *${st.index_number}*\n` +
-        `🔑 கடவுச்சொல்: *${finalPass}*\n\n` +
-        `⚠️ உங்கள் தொலைபேசி அல்லது கணினியில் இந்த விவரங்களைப் பயன்படுத்தி உள்நுழையவும். (நீங்கள் முதலில் உள்நுழையும் சாதனத்துடன் உங்கள் கணக்கு பூட்டப்படும்.)`
-      : `🎓 *Welcome to Science Hub - Jaffna (${titleLabel})*\n\n` +
-        `Your Student Portal Login Details:\n` +
-        `🔗 Student Portal: ${window.location.origin}/student\n` +
-        `👤 Username (Index No): *${st.index_number}*\n` +
-        `🔑 Password: *${finalPass}*\n\n` +
-        `⚠️ Please log in using these details on your phone or computer. (Your account will be locked to the first device you log in from.)`;
-
-    navigator.clipboard.writeText(credText);
-    alert(
-      lang === 'ta'
-        ? `${st.full_name} அவர்களின் உள்நுழைவு விவரங்கள் (WhatsApp செய்தி) நகலெடுக்கப்பட்டன!`
-        : `Login details (WhatsApp Message) for ${st.full_name} copied to clipboard!`
+    const credText = buildStudentWelcomeMessage(
+      st.full_name,
+      st.index_number,
+      finalPass,
+      titleLabel
     );
+    const waUrl = formatSriLankaWhatsAppUrl(st.whatsapp_number, credText);
+
+    navigator.clipboard?.writeText(credText).catch(() => {});
+    setGeneratedCredModal({
+      studentName: st.full_name,
+      whatsappNumber: st.whatsapp_number,
+      indexNumber: st.index_number,
+      password: finalPass,
+      courseNames: titleLabel,
+      messageText: credText,
+      whatsappUrl: waUrl
+    });
+
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
   };
 
   const handleUnlockDevice = async (studentId: string) => {
@@ -2383,7 +2445,6 @@ export default function TeacherMasterDashboard() {
   });
 
   const activePhysicalCourseObj = courses.find((c) => String(c.id) === String(selectedPhysicalCourseId)) || courses[0] || null;
-
   // ================= AUTHENTICATED TEACHER DASHBOARD =================
   return (
     <div className="min-h-screen bg-[#070b14] text-white font-sans selection:bg-purple-500 selection:text-white">
@@ -2722,9 +2783,9 @@ export default function TeacherMasterDashboard() {
 
                             <button
                               onClick={() => handleCopyStudentLogin(st)}
-                              className="px-3 py-2 rounded-xl bg-purple-600/20 hover:bg-purple-600 text-purple-300 hover:text-white border border-purple-500/40 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
+                              className="px-3 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
                             >
-                              <Copy className="w-3.5 h-3.5" />
+                              <Share2 className="w-3.5 h-3.5" />
                               <span>{t.btnLogin}</span>
                             </button>
 
@@ -3231,9 +3292,9 @@ export default function TeacherMasterDashboard() {
 
                               <button
                                 onClick={() => handleCopyStudentLogin(st)}
-                                className="px-3 py-2 rounded-xl bg-purple-600/20 hover:bg-purple-600 text-purple-300 hover:text-white border border-purple-500/40 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
+                                className="px-3 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
                               >
-                                <Copy className="w-3.5 h-3.5" />
+                                <Share2 className="w-3.5 h-3.5" />
                                 <span>{t.btnLogin}</span>
                               </button>
 
@@ -3845,6 +3906,84 @@ export default function TeacherMasterDashboard() {
           </div>
         )}
       </main>
+
+      {/* ================= MODAL: GENERATED STUDENT CREDENTIALS & WHATSAPP REDIRECT ================= */}
+      {generatedCredModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4">
+          <div className="bg-[#0c1322] border border-emerald-500/40 rounded-3xl w-full max-w-lg p-6 md:p-7 shadow-2xl space-y-5">
+            <div className="flex items-start justify-between border-b border-slate-800 pb-4">
+              <div>
+                <h3 className="text-base font-bold text-white flex items-center gap-2">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+                  <span>
+                    {lang === 'ta'
+                      ? 'மாணவர் கணக்கு தயாராக உள்ளது!'
+                      : 'Student Login Credentials Ready!'}
+                  </span>
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  {generatedCredModal.studentName} • 📱 {generatedCredModal.whatsappNumber}
+                </p>
+              </div>
+              <button
+                onClick={() => setGeneratedCredModal(null)}
+                className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 bg-[#070b14] p-3.5 rounded-2xl border border-slate-800 font-mono text-xs">
+              <div>
+                <span className="text-[10px] text-slate-500 block">USERNAME (INDEX)</span>
+                <strong className="text-purple-400 text-sm">{generatedCredModal.indexNumber}</strong>
+              </div>
+              <div>
+                <span className="text-[10px] text-slate-500 block">PASSWORD</span>
+                <strong className="text-emerald-400 text-sm">{generatedCredModal.password}</strong>
+              </div>
+            </div>
+
+            <div>
+              <label className="text-[11px] font-semibold text-slate-400 block mb-1.5">
+                {lang === 'ta' ? 'WhatsApp செய்தி முன்னோட்டம்:' : 'WhatsApp Welcome Message Preview:'}
+              </label>
+              <textarea
+                readOnly
+                rows={7}
+                value={generatedCredModal.messageText}
+                className="w-full bg-[#070b14] border border-slate-800 rounded-2xl p-3.5 text-[11px] text-slate-300 leading-relaxed focus:outline-none"
+              />
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-center gap-2.5 pt-1">
+              <a
+                href={generatedCredModal.whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full sm:flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 transition shadow-lg shadow-emerald-600/30"
+              >
+                <Share2 className="w-4 h-4" />
+                <span>
+                  {lang === 'ta' ? 'WhatsApp-இல் அனுப்பு' : 'Open Student WhatsApp'}
+                </span>
+              </a>
+
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(generatedCredModal.messageText);
+                  alert(lang === 'ta' ? 'செய்தி நகலெடுக்கப்பட்டது!' : 'Message copied to clipboard!');
+                }}
+                className="w-full sm:w-auto px-4 py-3 rounded-xl bg-purple-600/20 hover:bg-purple-600 text-purple-300 hover:text-white border border-purple-500/40 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
+              >
+                <Copy className="w-4 h-4" />
+                <span>{lang === 'ta' ? 'நகலெடு' : 'Copy Text'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ================= MODAL: ASSIGN ADDITIONAL CLASSES TO EXISTING STUDENT ================= */}
       {selectedStudentForClasses && (
