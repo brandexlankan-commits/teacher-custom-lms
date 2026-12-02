@@ -8,7 +8,7 @@ import {
   Download, ShieldCheck, PlaySquare, 
   Lock, X, CreditCard, AlertCircle, LogOut, KeyRound, Smartphone, Upload, Loader2,
   ShieldAlert, ArrowRight, MessageSquare, Play, Pause, RotateCcw, RotateCw,
-  Volume2, VolumeX, Maximize, Globe
+  Volume2, VolumeX, Maximize, Globe, Layers
 } from 'lucide-react';
 
 type Lang = 'en' | 'ta';
@@ -43,6 +43,12 @@ const STUDENT_UI_TEXT = {
     deviceVerifiedBadge: '1 Device Verified',
     logoutBtn: 'Logout',
 
+    // Class Switcher
+    selectClassLabel: 'Enrolled Classes:',
+    fullCardBadge: 'Full Card',
+    halfCardBadge: 'Half Card (50%)',
+    freeCardBadge: 'Free Card',
+
     // Unenrolled
     notEnrolledTitle: 'You are not enrolled in any class yet.',
     notEnrolledDesc: 'Please contact your teacher at Science Hub - Jaffna to get your Index Number registered for the class.',
@@ -50,6 +56,7 @@ const STUDENT_UI_TEXT = {
     // Payment & Fees Banner
     classFeesSuffix: 'Class Fees',
     freeCardActiveMsg: 'Free Card Active — Full access granted to all classes and materials.',
+    halfCardNotice: 'Half Card (50% Fee)',
     bothMonthsPaidPrefix: 'Payment verified for both',
     andWord: 'and',
     fullAccessActiveSuffix: '! Full access active.',
@@ -180,6 +187,12 @@ const STUDENT_UI_TEXT = {
     deviceVerifiedBadge: '1 சாதனம் சரிபார்க்கப்பட்டது',
     logoutBtn: 'வெளியேறு',
 
+    // Class Switcher
+    selectClassLabel: 'இணைந்த வகுப்புகள்:',
+    fullCardBadge: 'முழு அட்டை (Full)',
+    halfCardBadge: 'அரை அட்டை (50%)',
+    freeCardBadge: 'இலவச அட்டை (Free)',
+
     // Unenrolled
     notEnrolledTitle: 'நீங்கள் இதுவரை எந்த வகுப்பிலும் இணைக்கப்படவில்லை.',
     notEnrolledDesc: 'வகுப்பில் உங்கள் சுட்டெண்ணைப் (Index Number) பதிவு செய்ய Science Hub - Jaffna ஆசிரியரைத் தொடர்பு கொள்ளவும்.',
@@ -187,6 +200,7 @@ const STUDENT_UI_TEXT = {
     // Payment & Fees Banner
     classFeesSuffix: 'வகுப்புக் கட்டணம்',
     freeCardActiveMsg: 'இலவச அட்டை (Free Card) செயலில் உள்ளது — அனைத்து வகுப்புகள் மற்றும் கற்றல் வளங்களுக்கு முழு அணுகல் வழங்கப்பட்டுள்ளது.',
+    halfCardNotice: 'அரை அட்டை (50% கட்டணம்)',
     bothMonthsPaidPrefix: 'இரு மாதங்களுக்கும் கட்டணம் உறுதிப்படுத்தப்பட்டுள்ளது:',
     andWord: 'மற்றும்',
     fullAccessActiveSuffix: '! முழு அணுகல் செயலில் உள்ளது.',
@@ -405,9 +419,11 @@ export default function StudentPortal() {
   const { todayStr, currentMonth, dayOfMonth, nextMonth } = dateInfo;
 
   const [studentInfo, setStudentInfo] = useState<any | null>(null);
+  const [allEnrollments, setAllEnrollments] = useState<any[]>([]);
   const [currentCourse, setCurrentCourse] = useState<any | null>(null);
   const [enrollmentInfo, setEnrollmentInfo] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isSwitchingCourse, setIsSwitchingCourse] = useState(false);
 
   // Login Form States
   const [loginIdentifier, setLoginIdentifier] = useState('');
@@ -464,12 +480,19 @@ export default function StudentPortal() {
   const [cheatAlertMsg, setCheatAlertMsg] = useState<string | null>(null);
   const isSubmittingRef = useRef(false);
 
+  // Card Type & Fee Calculation based on enrollments.payment_type ('full' | 'half' | 'free') & enrollments.is_free_card
+  const payTypeRaw = String(enrollmentInfo?.payment_type || 'full').toLowerCase();
+  const isFreeCard = Boolean(enrollmentInfo?.is_free_card) || payTypeRaw === 'free';
+  const isHalfCard = !isFreeCard && payTypeRaw === 'half';
+
+  const baseMonthlyFee = Number(currentCourse?.monthly_fee || 0);
+  const applicableFee = isFreeCard ? 0 : isHalfCard ? Math.round(baseMonthlyFee / 2) : baseMonthlyFee;
+
   // Compute Flexible Access Control (25th Advance Reminder + 1st-5th Grace Period + Lock from 6th)
   const currentMonthSlip = studentSlips.find((s) => (s.billing_month || '') === currentMonth) || null;
   const nextMonthSlip = studentSlips.find((s) => (s.billing_month || '') === nextMonth) || null;
   const selectedMonthSlip = studentSlips.find((s) => (s.billing_month || '') === selectedBillingMonth) || null;
 
-  const isFreeCard = Boolean(enrollmentInfo?.is_free_card);
   const hasValidExtension = Boolean(todayStr && enrollmentInfo?.access_until && todayStr <= enrollmentInfo.access_until);
   const isWithinGracePeriod = Boolean(todayStr) && dayOfMonth <= 5;
   const isAdvanceReminderWindow = Boolean(todayStr) && dayOfMonth >= 25;
@@ -711,9 +734,93 @@ export default function StudentPortal() {
 
   const handleLogout = () => {
     localStorage.removeItem('lms_student_session');
+    localStorage.removeItem('lms_selected_course_id');
     setStudentInfo(null);
+    setAllEnrollments([]);
     setCurrentCourse(null);
     setEnrollmentInfo(null);
+  };
+
+  // Load course-specific materials, Zoom links, quizzes, recordings, slips & attendance
+  const loadCourseResources = async (studentId: string, enrollmentRecord: any) => {
+    const course = enrollmentRecord.courses as any;
+    setCurrentCourse(course);
+    setEnrollmentInfo(enrollmentRecord);
+    localStorage.setItem('lms_selected_course_id', String(course.id));
+
+    // Reset course-specific states before loading new class data
+    setActiveAttendanceId(null);
+    setVerifiedStayMinutes(0);
+    setAttendanceStatus(null);
+    setSlipFile(null);
+
+    const { data: mtg } = await supabase
+      .from('zoom_meetings')
+      .select('*')
+      .eq('course_id', course.id)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    setActiveMeeting(mtg);
+    setMinRequiredMinutes(mtg?.min_attendance_minutes || 30);
+
+    const [matRes, qzRes, recRes, slpRes, subsRes] = await Promise.all([
+      supabase.from('materials').select('*').eq('course_id', course.id).order('created_at', { ascending: false }),
+      supabase.from('quizzes').select('*').eq('course_id', course.id).order('created_at', { ascending: false }),
+      supabase.from('recordings').select('*').eq('course_id', course.id).order('uploaded_at', { ascending: false }),
+      supabase
+        .from('slips')
+        .select('*')
+        .eq('student_id', studentId)
+        .eq('course_id', course.id)
+        .order('submitted_at', { ascending: false }),
+      supabase
+        .from('quiz_submissions')
+        .select('*')
+        .eq('student_id', studentId)
+        .order('submitted_at', { ascending: false })
+    ]);
+
+    setMaterials(matRes.data || []);
+    setQuizzes(qzRes.data || []);
+    setRecordings(recRes.data || []);
+    setStudentSlips(slpRes.data || []);
+
+    if (subsRes.data) {
+      const subMap: Record<string, any> = {};
+      subsRes.data.forEach((s: any) => {
+        if (!subMap[s.quiz_id]) subMap[s.quiz_id] = s;
+      });
+      setMySubmissionsMap(subMap);
+    }
+
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const { data: todayAtt } = await supabase
+      .from('attendance')
+      .select('*')
+      .eq('student_id', studentId)
+      .eq('course_id', course.id)
+      .gte('marked_at', todayStart.toISOString())
+      .order('marked_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (todayAtt) {
+      setActiveAttendanceId(todayAtt.id);
+      setVerifiedStayMinutes(todayAtt.verified_minutes || 0);
+      setAttendanceStatus(todayAtt.status);
+    }
+  };
+
+  const handleSelectCourse = async (enrollmentRecord: any) => {
+    if (!studentInfo || enrollmentRecord.courses?.id === currentCourse?.id) return;
+    setIsSwitchingCourse(true);
+    try {
+      await loadCourseResources(studentInfo.id, enrollmentRecord);
+    } finally {
+      setIsSwitchingCourse(false);
+    }
   };
 
   const verifyAndLoadStudent = async (studentId: string) => {
@@ -743,71 +850,46 @@ export default function StudentPortal() {
       phone: stu.whatsapp_number
     });
 
-    const { data: enrollments } = await supabase
+    // Fetch enrollments & courses directly (avoids foreign key join schema cache or missing created_at column issues)
+    const { data: rawEnrollments, error: enrErr } = await supabase
       .from('enrollments')
-      .select('*, courses(*)')
-      .eq('student_id', stu.id)
-      .limit(1)
-      .maybeSingle();
+      .select('*')
+      .eq('student_id', stu.id);
 
-    if (enrollments && enrollments.courses) {
-      const course = enrollments.courses as any;
-      setCurrentCourse(course);
-      setEnrollmentInfo(enrollments);
+    if (enrErr) {
+      console.error('Student enrollments fetch error:', enrErr.message);
+    }
 
-      const { data: mtg } = await supabase
-        .from('zoom_meetings')
+    let validEnrollments: any[] = [];
+    if (rawEnrollments && rawEnrollments.length > 0) {
+      const courseIds = rawEnrollments.map((e: any) => e.course_id).filter(Boolean);
+      const { data: courseRows } = await supabase
+        .from('courses')
         .select('*')
-        .eq('course_id', course.id)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      setActiveMeeting(mtg);
-      if (mtg?.min_attendance_minutes) {
-        setMinRequiredMinutes(mtg.min_attendance_minutes);
-      }
+        .in('id', courseIds);
 
-      const { data: mat } = await supabase.from('materials').select('*').eq('course_id', course.id);
-      const { data: qz } = await supabase.from('quizzes').select('*').eq('course_id', course.id).order('created_at', { ascending: false });
-      const { data: rec } = await supabase.from('recordings').select('*').eq('course_id', course.id);
-      const { data: slp } = await supabase
-        .from('slips')
-        .select('*')
-        .eq('student_id', stu.id)
-        .eq('course_id', course.id)
-        .order('submitted_at', { ascending: false });
-      const { data: subs } = await supabase.from('quiz_submissions').select('*').eq('student_id', stu.id).order('submitted_at', { ascending: false });
+      const courseMap = new Map((courseRows || []).map((c: any) => [c.id, c]));
 
-      if (mat) setMaterials(mat);
-      if (qz) setQuizzes(qz);
-      if (rec) setRecordings(rec);
-      if (slp) setStudentSlips(slp);
+      validEnrollments = rawEnrollments
+        .map((e: any) => {
+          const matchedCourse = courseMap.get(e.course_id);
+          if (!matchedCourse) return null;
+          return {
+            ...e,
+            courses: matchedCourse
+          };
+        })
+        .filter(Boolean);
+    }
 
-      if (subs) {
-        const subMap: Record<string, any> = {};
-        subs.forEach((s: any) => {
-          if (!subMap[s.quiz_id]) subMap[s.quiz_id] = s;
-        });
-        setMySubmissionsMap(subMap);
-      }
+    setAllEnrollments(validEnrollments);
 
-      const todayStart = new Date();
-      todayStart.setHours(0, 0, 0, 0);
-      const { data: todayAtt } = await supabase
-        .from('attendance')
-        .select('*')
-        .eq('student_id', stu.id)
-        .eq('course_id', course.id)
-        .gte('marked_at', todayStart.toISOString())
-        .order('marked_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
+    if (validEnrollments.length > 0) {
+      const savedCourseId = localStorage.getItem('lms_selected_course_id');
+      const initialEnrollment =
+        validEnrollments.find((e: any) => String(e.courses.id) === savedCourseId) || validEnrollments[0];
 
-      if (todayAtt) {
-        setActiveAttendanceId(todayAtt.id);
-        setVerifiedStayMinutes(todayAtt.verified_minutes || 0);
-        setAttendanceStatus(todayAtt.status);
-      }
+      await loadCourseResources(stu.id, initialEnrollment);
     }
 
     setLoading(false);
@@ -894,7 +976,7 @@ export default function StudentPortal() {
 
     try {
       const fileExt = slipFile.name.split('.').pop() || 'jpg';
-      const filePath = `slips/${studentInfo.indexNo}_${targetMonth}_${Date.now()}.${fileExt}`;
+      const filePath = `slips/${studentInfo.indexNo}_${currentCourse.id}_${targetMonth}_${Date.now()}.${fileExt}`;
 
       const { error: uploadError } = await supabase.storage
         .from('lms-files')
@@ -1270,6 +1352,51 @@ export default function StudentPortal() {
 
       <main className="max-w-5xl mx-auto p-6 space-y-6">
 
+        {/* MULTI-CLASS ENROLLMENT SWITCHER (Visible when enrolled in 2 or more classes) */}
+        {allEnrollments.length > 1 && (
+          <div className="bg-[#0c1322] border border-slate-800/90 p-3.5 rounded-2xl flex flex-wrap items-center gap-2.5 shadow-lg">
+            <span className="text-xs font-bold text-slate-400 flex items-center gap-1.5 mr-1">
+              <Layers className="w-4 h-4 text-purple-400" />
+              {t.selectClassLabel}
+            </span>
+            {allEnrollments.map((enr) => {
+              const cls = enr.courses;
+              const isSelected = cls?.id === currentCourse?.id;
+              const pType = String(enr.payment_type || 'full').toLowerCase();
+              const badgeLabel =
+                enr.is_free_card || pType === 'free'
+                  ? t.freeCardBadge
+                  : pType === 'half'
+                  ? t.halfCardBadge
+                  : t.fullCardBadge;
+
+              return (
+                <button
+                  key={enr.id || cls.id}
+                  type="button"
+                  disabled={isSwitchingCourse}
+                  onClick={() => handleSelectCourse(enr)}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer border ${
+                    isSelected
+                      ? 'bg-purple-600 border-purple-400 text-white shadow-md shadow-purple-600/30'
+                      : 'bg-[#070b14] border-slate-700 text-slate-300 hover:border-purple-500/50 hover:text-white'
+                  }`}
+                >
+                  <span>{cls.title}</span>
+                  <span
+                    className={`text-[9px] px-1.5 py-0.5 rounded font-mono ${
+                      isSelected ? 'bg-white/20 text-white' : 'bg-slate-800 text-slate-400'
+                    }`}
+                  >
+                    {badgeLabel}
+                  </span>
+                </button>
+              );
+            })}
+            {isSwitchingCourse && <Loader2 className="w-4 h-4 text-purple-400 animate-spin ml-auto" />}
+          </div>
+        )}
+
         {!currentCourse ? (
           <div className="p-8 text-center bg-[#0c1322] border border-slate-800 rounded-3xl space-y-3">
             <AlertCircle className="w-10 h-10 text-amber-500 mx-auto" />
@@ -1310,6 +1437,11 @@ export default function StudentPortal() {
                         {formatMonthLabel(currentMonth, lang)}
                       </span>
                     )}
+                    {isHalfCard && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                        {t.halfCardNotice}
+                      </span>
+                    )}
                   </div>
                   
                   {isFreeCard ? (
@@ -1335,7 +1467,7 @@ export default function StudentPortal() {
                       <div className="text-xs text-amber-300 bg-amber-500/15 px-3 py-2 rounded-lg border border-amber-500/40 inline-flex items-center gap-1.5">
                         <AlertCircle className="w-4 h-4 flex-shrink-0 text-amber-400 animate-pulse" />
                         <span>
-                          <strong>{t.paymentReminderTitle}</strong> {t.paymentReminderPart1} <strong className="text-white">{formatMonthLabel(nextMonth, lang)}</strong> {t.paymentReminderPart2} (<strong className="text-emerald-400 font-mono">Rs. {currentCourse.monthly_fee}/-</strong>). {t.paymentReminderPart3} <strong>{t.paymentReminderPart4} {formatMonthLabel(nextMonth, lang)}</strong>{t.paymentReminderPart5}
+                          <strong>{t.paymentReminderTitle}</strong> {t.paymentReminderPart1} <strong className="text-white">{formatMonthLabel(nextMonth, lang)}</strong> {t.paymentReminderPart2} (<strong className="text-emerald-400 font-mono">Rs. {applicableFee}/-</strong>). {t.paymentReminderPart3} <strong>{t.paymentReminderPart4} {formatMonthLabel(nextMonth, lang)}</strong>{t.paymentReminderPart5}
                         </span>
                       </div>
                     )
@@ -1361,21 +1493,21 @@ export default function StudentPortal() {
                     <div className="text-xs text-amber-300 bg-amber-500/15 px-3 py-2 rounded-lg border border-amber-500/30 inline-flex items-center gap-1.5">
                       <Clock className="w-4 h-4 flex-shrink-0 text-amber-400 animate-pulse" />
                       <span>
-                        <strong>{t.finalReminderTitle}</strong> {t.finalReminderPart1} <strong className="text-white">{formatMonthLabel(currentMonth, lang)}</strong> {t.finalReminderPart2} (<strong className="text-emerald-400 font-mono">Rs. {currentCourse.monthly_fee}/-</strong>) {t.finalReminderPart3} <strong>{t.finalReminderPart4}</strong>{t.finalReminderPart5}
+                        <strong>{t.finalReminderTitle}</strong> {t.finalReminderPart1} <strong className="text-white">{formatMonthLabel(currentMonth, lang)}</strong> {t.finalReminderPart2} (<strong className="text-emerald-400 font-mono">Rs. {applicableFee}/-</strong>) {t.finalReminderPart3} <strong>{t.finalReminderPart4}</strong>{t.finalReminderPart5}
                       </span>
                     </div>
                   ) : currentMonthSlip?.status === 'Rejected' ? (
                     <div className="text-xs text-red-400 bg-red-500/10 px-3 py-2 rounded-lg border border-red-500/20 inline-flex items-center gap-1.5">
                       <XCircle className="w-4 h-4 flex-shrink-0" />
                       <span>
-                        {t.rejectedPrefix} {formatMonthLabel(currentMonth, lang)} {t.rejectedSuffix} (Rs. {currentCourse.monthly_fee}/-) {t.toUnlockLessons}
+                        {t.rejectedPrefix} {formatMonthLabel(currentMonth, lang)} {t.rejectedSuffix} (Rs. {applicableFee}/-) {t.toUnlockLessons}
                       </span>
                     </div>
                   ) : (
                     <div className="text-xs text-red-300 bg-red-500/10 px-3 py-2 rounded-lg border border-red-500/20 inline-flex items-center gap-1.5">
                       <AlertCircle className="w-4 h-4 flex-shrink-0 text-red-400" />
                       <span>
-                        <strong>{t.accessLockedTitle}</strong> {t.accessLockedPart1} {formatMonthLabel(currentMonth, lang)}{t.accessLockedPart2} <strong>{formatMonthLabel(currentMonth, lang)}</strong> (Rs. {currentCourse.monthly_fee}/-) {t.accessLockedPart3}
+                        <strong>{t.accessLockedTitle}</strong> {t.accessLockedPart1} {formatMonthLabel(currentMonth, lang)}{t.accessLockedPart2} <strong>{formatMonthLabel(currentMonth, lang)}</strong> (Rs. {applicableFee}/-) {t.accessLockedPart3}
                       </span>
                     </div>
                   )}

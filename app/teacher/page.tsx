@@ -12,10 +12,11 @@ import {
   Unlock, CreditCard, PlaySquare, FileText, Trash2,
   Copy, Key, BarChart3, Award, Calendar, X, LogOut, Upload, Clock,
   ShieldAlert, MessageSquare, ChevronDown, ChevronUp, Edit3, RefreshCw,
-  TrendingUp, TrendingDown, Minus, Printer, ShieldCheck, Globe, QrCode
+  TrendingUp, TrendingDown, Minus, Printer, ShieldCheck, Globe, QrCode, FolderPlus
 } from 'lucide-react';
 
 type Lang = 'en' | 'ta';
+type PaymentType = 'full' | 'half' | 'free';
 
 interface DraftQuestion {
   question_type: 'mcq' | 'free_answer';
@@ -114,7 +115,7 @@ const UI_TEXT = {
 
     // Tab 2: Students & Slips
     enrollNewStudent: 'Enroll New Student',
-    enrollDesc: "Enter the student's name and WhatsApp number. Username and password will be auto-generated.",
+    enrollDesc: "Enter the student's details and select one or more classes along with each class's payment card type.",
     fullName: 'Full Name',
     fullNamePlaceholder: 'e.g. Kasun Madushanka',
     whatsappNumber: 'WhatsApp Number',
@@ -122,11 +123,16 @@ const UI_TEXT = {
     indexPlaceholder: 'Leave blank to auto-generate',
     customPassOptional: 'Custom Password (Optional)',
     customPassPlaceholder: 'Leave blank for a 6-digit PIN',
+    selectClassesToEnroll: 'Select Classes & Fee Card Type',
+    payFullLabel: 'Full (100%)',
+    payHalfLabel: 'Half (50%)',
+    payFreeLabel: 'Free Card',
     enrollGenerateBtn: 'Enroll & Generate Login Credentials',
     enrolledStudentsTitle: 'Enrolled Students & Parent Reports',
     totalLabel: 'Total',
     noStudentsYet: 'No students enrolled yet.',
     freeCardBadge: 'Free Card',
+    halfCardBadge: 'Half Card (50%)',
     paidBadge: 'Paid',
     nextMonthOpen: 'Next Month Open',
     extendedUntil: 'Extended until',
@@ -135,9 +141,16 @@ const UI_TEXT = {
     userLabel: 'User',
     passShortLabel: 'Pass',
     btnAccess: 'Access',
+    btnAddClass: '+ Class',
     btnReport: 'Report',
     btnLogin: 'Login',
     btnUnlock: 'Unlock',
+    addClassesModalTitle: 'Assign Additional Classes',
+    addClassesModalDesc: 'Select extra classes for this student and choose their payment card type for each class.',
+    alreadyEnrolledTag: 'Already Enrolled',
+    saveAssignedClassesBtn: 'Assign Selected Classes',
+    noNewClassesSelectedAlert: 'Please select at least one new class to assign.',
+    classesAssignedAlert: 'Additional classes assigned successfully!',
     deviceUnlockedAlert: 'Device unlocked successfully! The student can now log in from a new device.',
     slipsSectionTitle: 'Student Bank Slips & Payment Status',
     slipsSectionDesc: 'Review student bank slips by billing month and approve or reject payments.',
@@ -228,8 +241,8 @@ const UI_TEXT = {
     opt2Desc: 'Grant temporary access until a specific date (e.g. 15th of the month). Access locks automatically after that date.',
     until15th: 'Until 15th',
     clearBtn: 'Clear',
-    opt3Title: '3. Free Card (Permanent Exemption)',
-    opt3Desc: 'Student retains uninterrupted access every month without payment locks.',
+    opt3Title: '3. Class Payment Card Category (Full / Half / Free)',
+    opt3Desc: 'Set whether this student pays Full Fee (100%), Half Card (50%), or holds a permanent Free Card for this class.',
     saveAccessRules: 'Save Access Rules',
     accessRulesUpdatedAlert: 'Student access rules updated successfully!',
 
@@ -401,7 +414,7 @@ const UI_TEXT = {
 
     // Tab 2: Students & Slips
     enrollNewStudent: 'புதிய மாணவரை இணை',
-    enrollDesc: 'மாணவரின் பெயர் மற்றும் WhatsApp எண்ணை உள்ளிடவும். பயனர்பெயர் மற்றும் கடவுச்சொல் தானாக உருவாக்கப்படும்.',
+    enrollDesc: 'மாணவரின் விவரங்களை உள்ளிட்டு ஒன்று அல்லது அதற்கு மேற்பட்ட வகுப்புகளையும் கட்டண வகையையும் தேர்ந்தெடுக்கவும்.',
     fullName: 'முழுப் பெயர்',
     fullNamePlaceholder: 'உதா: கசுன் மதுஷங்க',
     whatsappNumber: 'WhatsApp எண்',
@@ -409,11 +422,16 @@ const UI_TEXT = {
     indexPlaceholder: 'தானாக உருவாக்க காலியாக விடவும்',
     customPassOptional: 'தனிப்பயன் கடவுச்சொல் (விரும்பினால்)',
     customPassPlaceholder: '6-இலக்க PIN எண்ணிற்கு காலியாக விடவும்',
+    selectClassesToEnroll: 'வகுப்புகள் & கட்டண வகையைத் தேர்ந்தெடுக்கவும்',
+    payFullLabel: 'முழுக் கட்டணம் (100%)',
+    payHalfLabel: 'அரை அட்டை (50%)',
+    payFreeLabel: 'இலவச அட்டை (Free)',
     enrollGenerateBtn: 'இணைத்து உள்நுழைவு விவரங்களை உருவாக்கு',
     enrolledStudentsTitle: 'இணைந்த மாணவர்கள் & பெற்றோர் அறிக்கைகள்',
     totalLabel: 'மொத்தம்',
     noStudentsYet: 'இதுவரை மாணவர்கள் எவரும் இணைக்கப்படவில்லை.',
     freeCardBadge: 'இலவச அட்டை (Free Card)',
+    halfCardBadge: 'அரை அட்டை (50%)',
     paidBadge: 'கட்டணம் செலுத்தப்பட்டது',
     nextMonthOpen: 'அடுத்த மாதம் திறந்துள்ளது',
     extendedUntil: 'நீட்டிக்கப்பட்ட திகதி:',
@@ -422,9 +440,16 @@ const UI_TEXT = {
     userLabel: 'பயனர்',
     passShortLabel: 'கடவுச்சொல்',
     btnAccess: 'அணுகல்',
+    btnAddClass: '+ வகுப்பு',
     btnReport: 'அறிக்கை',
     btnLogin: 'உள்நுழைவு',
     btnUnlock: 'பூட்டு நீக்கு',
+    addClassesModalTitle: 'கூடுதல் வகுப்புகளை இணை',
+    addClassesModalDesc: 'இந்த மாணவருக்குப் புதிய வகுப்புகளையும் அவற்றின் கட்டண வகையையும் தேர்ந்தெடுக்கவும்.',
+    alreadyEnrolledTag: 'ஏற்கனவே இணைந்துள்ளார்',
+    saveAssignedClassesBtn: 'தேர்ந்தெடுத்த வகுப்புகளைச் சேர்',
+    noNewClassesSelectedAlert: 'தயவுசெய்து குறைந்தது ஒரு புதிய வகுப்பையாவது தேர்ந்தெடுக்கவும்.',
+    classesAssignedAlert: 'கூடுதல் வகுப்புகள் வெற்றிகரமாக இணைக்கப்பட்டன!',
     deviceUnlockedAlert: 'சாதனப் பூட்டு வெற்றிகரமாக நீக்கப்பட்டது! மாணவர் இப்போது புதிய சாதனத்திலிருந்து உள்நுழையலாம்.',
     slipsSectionTitle: 'மாணவர் வங்கிப் பற்றுச்சீட்டுகள் & கட்டண நிலை',
     slipsSectionDesc: 'மாதாந்தக் கட்டணப் பற்றுச்சீட்டுகளைப் பரிசீலித்து அனுமதிக்கவும் அல்லது நிராகரிக்கவும்.',
@@ -515,8 +540,8 @@ const UI_TEXT = {
     opt2Desc: 'குறிப்பிட்ட திகதி வரை (உதா: மாதத்தின் 15 ஆம் திகதி வரை) தற்காலிக அணுகல் வழங்கவும். அத்திகதிக்குப் பிறகு அணுகல் தானாகவே பூட்டப்படும்.',
     until15th: '15 ஆம் திகதி வரை',
     clearBtn: 'அழி',
-    opt3Title: '3. இலவச அட்டை (நிரந்தர கட்டண விலக்கு)',
-    opt3Desc: 'கட்டணப் பூட்டுகள் இன்றி மாணவர் ஒவ்வொரு மாதமும் தடையின்றி வகுப்பில் இணையலாம்.',
+    opt3Title: '3. வகுப்பு கட்டண அட்டை வகை (முழு / அரை / இலவசம்)',
+    opt3Desc: 'இந்த வகுப்பிற்கு மாணவர் முழுக் கட்டணம் (100%), அரை அட்டை (50%) அல்லது இலவச அட்டை (Free Card) பெறுகிறாரா என்பதைத் தேர்ந்தெடுக்கவும்.',
     saveAccessRules: 'அணுகல் விதிகளைச் சேமி',
     accessRulesUpdatedAlert: 'மாணவர் அணுகல் விதிகள் வெற்றிகரமாகப் புதுப்பிக்கப்பட்டன!',
 
@@ -691,8 +716,14 @@ export default function TeacherMasterDashboard() {
   const [selectedStudentForAccess, setSelectedStudentForAccess] = useState<any | null>(null);
   const [manualPayMonth, setManualPayMonth] = useState<string>('');
   const [extensionDateInput, setExtensionDateInput] = useState<string>('');
-  const [freeCardToggle, setFreeCardToggle] = useState<boolean>(false);
+  const [paymentTypeSelect, setPaymentTypeSelect] = useState<PaymentType>('full');
   const [isSavingAccessOverride, setIsSavingAccessOverride] = useState<boolean>(false);
+
+  // Assign Additional Classes Modal States (For Existing Students)
+  const [selectedStudentForClasses, setSelectedStudentForClasses] = useState<any | null>(null);
+  const [existingEnrolledIds, setExistingEnrolledIds] = useState<Set<string>>(new Set());
+  const [extraClassSelections, setExtraClassSelections] = useState<Record<string, PaymentType>>({});
+  const [isAssigningClasses, setIsAssigningClasses] = useState(false);
 
   // Student Performance Report Modal States
   const [selectedStudentForReport, setSelectedStudentForReport] = useState<any | null>(null);
@@ -722,11 +753,13 @@ export default function TeacherMasterDashboard() {
   const [recordings, setRecordings] = useState<any[]>([]);
   const [slips, setSlips] = useState<any[]>([]);
 
-  // Sub Forms
+  // Sub Forms (Multi-class enrollment)
   const [studentName, setStudentName] = useState('');
   const [studentPhone, setStudentPhone] = useState('');
   const [studentIndex, setStudentIndex] = useState('');
   const [studentCustomPass, setStudentCustomPass] = useState('');
+  const [enrollClassSelections, setEnrollClassSelections] = useState<Record<string, PaymentType>>({});
+  const [isEnrollingStudent, setIsEnrollingStudent] = useState(false);
 
   const [materialTitle, setMaterialTitle] = useState('');
   const [materialFile, setMaterialFile] = useState<File | null>(null);
@@ -908,13 +941,20 @@ export default function TeacherMasterDashboard() {
   const openCourseManager = async (course: any) => {
     setSelectedCourse(course);
     setMeetingTopic(course.title + ' - Live Class');
+    setEnrollClassSelections({ [course.id]: 'full' });
     await loadCourseDetails(course.id);
   };
 
   const loadCourseDetails = async (courseId: string) => {
     const activeMonth = currentMonth || getColomboDateInfo().currentMonth;
 
-    const { data: mtg } = await supabase.from('zoom_meetings').select('*').eq('course_id', courseId).order('created_at', { ascending: false }).limit(1).maybeSingle();
+    const { data: mtg } = await supabase
+      .from('zoom_meetings')
+      .select('*')
+      .eq('course_id', courseId)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
     setActiveMeeting(mtg || null);
 
     const { data: slp } = await supabase
@@ -924,47 +964,157 @@ export default function TeacherMasterDashboard() {
       .order('submitted_at', { ascending: false });
     if (slp) setSlips(slp);
 
-    let { data: enr, error: enrErr } = await supabase
+    // Fetch enrollments & students directly to avoid foreign key join cache errors
+    const { data: rawEnr, error: rawEnrErr } = await supabase
       .from('enrollments')
-      .select('student_id, is_active, is_free_card, access_until, students(*)')
+      .select('*')
       .eq('course_id', courseId);
 
-    if (enrErr) {
-      const fallbackEnr = await supabase
-        .from('enrollments')
-        .select('student_id, is_active, students(*)')
-        .eq('course_id', courseId);
-      enr = fallbackEnr.data as any;
+    if (rawEnrErr) {
+      console.error('Enrollments fetch error:', rawEnrErr.message);
     }
 
-    if (enr) {
+    if (rawEnr && rawEnr.length > 0) {
+      const studentIds = rawEnr.map((e: any) => e.student_id).filter(Boolean);
+      const { data: stuRows } = await supabase
+        .from('students')
+        .select('*')
+        .in('id', studentIds);
+
+      const stuMap = new Map((stuRows || []).map((s: any) => [s.id, s]));
+
       const approvedStudentIdsThisMonth = new Set(
         (slp || [])
           .filter((s: any) => s.status === 'Approved' && (s.billing_month || '') === activeMonth)
           .map((s: any) => s.student_id)
       );
 
-      setStudents(
-        enr
-          .filter((e: any) => e.students)
-          .map((e: any) => ({
-            ...e.students,
-            is_active: e.is_active,
-            is_free_card: Boolean(e.is_free_card),
+      const mergedStudents = rawEnr
+        .map((e: any) => {
+          const stu = stuMap.get(e.student_id);
+          if (!stu) return null;
+          const pType: PaymentType =
+            e.payment_type === 'free' || e.is_free_card
+              ? 'free'
+              : e.payment_type === 'half'
+              ? 'half'
+              : 'full';
+          return {
+            ...stu,
+            is_active: e.is_active ?? true,
+            is_free_card: pType === 'free',
+            payment_type: pType,
             access_until: e.access_until || '',
             is_current_month_paid: approvedStudentIdsThisMonth.has(e.student_id)
-          }))
-      );
+          };
+        })
+        .filter(Boolean);
+
+      setStudents(mergedStudents);
+    } else {
+      setStudents([]);
     }
 
-    const { data: mat } = await supabase.from('materials').select('*').eq('course_id', courseId).order('created_at', { ascending: false });
+    const { data: mat } = await supabase
+      .from('materials')
+      .select('*')
+      .eq('course_id', courseId)
+      .order('created_at', { ascending: false });
     if (mat) setMaterials(mat);
 
-    const { data: rec } = await supabase.from('recordings').select('*').eq('course_id', courseId).order('uploaded_at', { ascending: false });
+    const { data: rec } = await supabase
+      .from('recordings')
+      .select('*')
+      .eq('course_id', courseId)
+      .order('uploaded_at', { ascending: false });
     if (rec) setRecordings(rec);
 
-    const { data: qz } = await supabase.from('quizzes').select('*, quiz_questions(count)').eq('course_id', courseId).order('created_at', { ascending: false });
+    const { data: qz } = await supabase
+      .from('quizzes')
+      .select('*, quiz_questions(count)')
+      .eq('course_id', courseId)
+      .order('created_at', { ascending: false });
     if (qz) setQuizzes(qz);
+  };
+
+  // Toggle class checkbox during new student enrollment
+  const handleToggleEnrollClass = (cId: string) => {
+    setEnrollClassSelections((prev) => {
+      const next = { ...prev };
+      if (next[cId]) {
+        delete next[cId];
+      } else {
+        next[cId] = 'full';
+      }
+      return next;
+    });
+  };
+
+  const handleChangeEnrollClassPaymentType = (cId: string, pType: PaymentType) => {
+    setEnrollClassSelections((prev) => ({
+      ...prev,
+      [cId]: pType
+    }));
+  };
+
+  // Open Assign Additional Classes Modal for an existing student
+  const handleOpenAssignClassesModal = async (student: any) => {
+    setSelectedStudentForClasses(student);
+    setExtraClassSelections({});
+
+    const { data: currentEnrs } = await supabase
+      .from('enrollments')
+      .select('course_id')
+      .eq('student_id', student.id);
+
+    const enrolledSet = new Set<string>((currentEnrs || []).map((row: any) => row.course_id));
+    setExistingEnrolledIds(enrolledSet);
+  };
+
+  const handleToggleExtraClass = (cId: string) => {
+    if (existingEnrolledIds.has(cId)) return;
+    setExtraClassSelections((prev) => {
+      const next = { ...prev };
+      if (next[cId]) {
+        delete next[cId];
+      } else {
+        next[cId] = 'full';
+      }
+      return next;
+    });
+  };
+
+  const handleSaveAssignedClasses = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedStudentForClasses || !selectedCourse) return;
+
+    const selectedEntries = Object.entries(extraClassSelections);
+    if (selectedEntries.length === 0) {
+      alert(t.noNewClassesSelectedAlert);
+      return;
+    }
+
+    setIsAssigningClasses(true);
+    try {
+      const rows = selectedEntries.map(([courseId, pType]) => ({
+        student_id: selectedStudentForClasses.id,
+        course_id: courseId,
+        is_active: true,
+        payment_type: pType,
+        is_free_card: pType === 'free'
+      }));
+
+      const { error } = await supabase.from('enrollments').insert(rows);
+      if (error) throw new Error(error.message);
+
+      await loadCourseDetails(selectedCourse.id);
+      setSelectedStudentForClasses(null);
+      alert(t.classesAssignedAlert);
+    } catch (err: any) {
+      alert('Error assigning classes: ' + err.message);
+    } finally {
+      setIsAssigningClasses(false);
+    }
   };
 
   // Flexible Payment & Access Override Handlers
@@ -974,7 +1124,13 @@ export default function TeacherMasterDashboard() {
     setSelectedStudentForAccess(student);
     setManualPayMonth(defaultMonth);
     setExtensionDateInput(student.access_until || '');
-    setFreeCardToggle(Boolean(student.is_free_card));
+    const currentPType: PaymentType =
+      student.payment_type === 'free' || student.is_free_card
+        ? 'free'
+        : student.payment_type === 'half'
+        ? 'half'
+        : 'full';
+    setPaymentTypeSelect(currentPType);
   };
 
   const handleSaveEnrollmentAccessRules = async (e: React.FormEvent) => {
@@ -986,7 +1142,8 @@ export default function TeacherMasterDashboard() {
       const { error } = await supabase
         .from('enrollments')
         .update({
-          is_free_card: freeCardToggle,
+          payment_type: paymentTypeSelect,
+          is_free_card: paymentTypeSelect === 'free',
           access_until: extensionDateInput.trim() || null
         })
         .eq('student_id', selectedStudentForAccess.id)
@@ -1528,50 +1685,113 @@ export default function TeacherMasterDashboard() {
 
   const handleAddStudent = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!studentName || !selectedCourse) return;
+    if (!studentName.trim() || !selectedCourse) return;
 
-    const autoIndex = studentIndex.trim() || `ST-${Math.floor(1000 + Math.random() * 9000)}`;
-    const autoPassword = studentCustomPass.trim() || Math.floor(100000 + Math.random() * 900000).toString();
+    const chosenClassEntries = Object.entries(enrollClassSelections);
+    const targetEnrollments: [string, PaymentType][] =
+      chosenClassEntries.length > 0 ? chosenClassEntries : [[selectedCourse.id, 'full']];
 
-    const { data: newStu, error: err } = await supabase.from('students').insert([{
-      index_number: autoIndex,
-      full_name: studentName.trim(),
-      whatsapp_number: studentPhone.trim() || '0770000000',
-      grade: selectedCourse.grade,
-      password: autoPassword
-    }]).select().single();
+    setIsEnrollingStudent(true);
+    try {
+      const cleanIndex = studentIndex.trim();
+      const cleanPhone = studentPhone.trim() || '0770000000';
 
-    if (newStu && !err) {
-      await supabase.from('enrollments').insert([{ student_id: newStu.id, course_id: selectedCourse.id, is_active: true }]);
+      // Check if an existing student matches the typed index number
+      let targetStudent: any = null;
+      if (cleanIndex) {
+        const { data: existingByIndex } = await supabase
+          .from('students')
+          .select('*')
+          .ilike('index_number', cleanIndex)
+          .limit(1)
+          .maybeSingle();
+        if (existingByIndex) {
+          targetStudent = existingByIndex;
+        }
+      }
+
+      const autoIndex = cleanIndex || `ST-${Math.floor(1000 + Math.random() * 9000)}`;
+      const autoPassword = studentCustomPass.trim() || Math.floor(100000 + Math.random() * 900000).toString();
+
+      if (!targetStudent) {
+        const { data: newStu, error: err } = await supabase
+          .from('students')
+          .insert([
+            {
+              index_number: autoIndex,
+              full_name: studentName.trim(),
+              whatsapp_number: cleanPhone,
+              grade: selectedCourse.grade,
+              password: autoPassword
+            }
+          ])
+          .select()
+          .single();
+
+        if (err || !newStu) {
+          throw new Error(err?.message || 'Could not create student record');
+        }
+        targetStudent = newStu;
+      }
+
+      // Check existing enrollments for this student to avoid duplicates
+      const { data: alreadyEnrolled } = await supabase
+        .from('enrollments')
+        .select('course_id')
+        .eq('student_id', targetStudent.id);
+
+      const existingIds = new Set((alreadyEnrolled || []).map((row: any) => row.course_id));
+      const newEnrollmentRows = targetEnrollments
+        .filter(([cId]) => !existingIds.has(cId))
+        .map(([cId, pType]) => ({
+          student_id: targetStudent.id,
+          course_id: cId,
+          is_active: true,
+          payment_type: pType,
+          is_free_card: pType === 'free'
+        }));
+
+      if (newEnrollmentRows.length > 0) {
+        const { error: enrInsertErr } = await supabase.from('enrollments').insert(newEnrollmentRows);
+        if (enrInsertErr) throw new Error(enrInsertErr.message);
+      }
+
+      const enrolledCourseNames = targetEnrollments
+        .map(([cId]) => courses.find((c) => c.id === cId)?.title || selectedCourse.title)
+        .join(', ');
+
       setStudentName('');
       setStudentPhone('');
       setStudentIndex('');
       setStudentCustomPass('');
+      setEnrollClassSelections({ [selectedCourse.id]: 'full' });
       await loadCourseDetails(selectedCourse.id);
 
-      const finalPass = newStu.password || autoPassword;
+      const finalPass = targetStudent.password || autoPassword;
       const credText = lang === 'ta'
-        ? `🎓 *Science Hub - Jaffna (${selectedCourse.title}) வகுப்பிற்கு நல்வரவு!*\n\n` +
+        ? `🎓 *Science Hub - Jaffna (${enrolledCourseNames}) வகுப்பிற்கு நல்வரவு!*\n\n` +
           `உங்கள் மாணவர் போர்டல் உள்நுழைவு விவரங்கள்:\n` +
           `🔗 மாணவர் போர்டல்: ${window.location.origin}/student\n` +
-          `👤 பயனர்பெயர் (Index No): *${newStu.index_number}*\n` +
+          `👤 பயனர்பெயர் (Index No): *${targetStudent.index_number}*\n` +
           `🔑 கடவுச்சொல்: *${finalPass}*\n\n` +
           `⚠️ உங்கள் தொலைபேசி அல்லது கணினியில் இந்த விவரங்களைப் பயன்படுத்தி உள்நுழையவும். (நீங்கள் முதலில் உள்நுழையும் சாதனத்துடன் உங்கள் கணக்கு பூட்டப்படும்.)`
-        : `🎓 *Welcome to Science Hub - Jaffna (${selectedCourse.title})*\n\n` +
+        : `🎓 *Welcome to Science Hub - Jaffna (${enrolledCourseNames})*\n\n` +
           `Your Student Portal Login Details:\n` +
           `🔗 Student Portal: ${window.location.origin}/student\n` +
-          `👤 Username (Index No): *${newStu.index_number}*\n` +
+          `👤 Username (Index No): *${targetStudent.index_number}*\n` +
           `🔑 Password: *${finalPass}*\n\n` +
           `⚠️ Please log in using these details on your phone or computer. (Your account will be locked to the first device you log in from.)`;
 
       navigator.clipboard.writeText(credText);
       alert(
         lang === 'ta'
-          ? `மாணவர் வெற்றிகரமாக இணைக்கப்பட்டார்!\n\nபயனர்பெயர்: ${newStu.index_number}\nகடவுச்சொல்: ${finalPass}\n\n(WhatsApp உள்நுழைவுச் செய்தி நகலெடுக்கப்பட்டுள்ளது)`
-          : `Student enrolled successfully!\n\nUsername: ${newStu.index_number}\nPassword: ${finalPass}\n\n(WhatsApp Login Message has been copied to your clipboard)`
+          ? `மாணவர் வெற்றிகரமாக இணைக்கப்பட்டார்! (${targetEnrollments.length} வகுப்புகள்)\n\nபயனர்பெயர்: ${targetStudent.index_number}\nகடவுச்சொல்: ${finalPass}\n\n(WhatsApp உள்நுழைவுச் செய்தி நகலெடுக்கப்பட்டுள்ளது)`
+          : `Student enrolled successfully into ${targetEnrollments.length} class(es)!\n\nUsername: ${targetStudent.index_number}\nPassword: ${finalPass}\n\n(WhatsApp Login Message has been copied to your clipboard)`
       );
-    } else {
+    } catch (err: any) {
       alert('Enrollment Error: ' + (err?.message || 'An error occurred'));
+    } finally {
+      setIsEnrollingStudent(false);
     }
   };
 
@@ -2351,11 +2571,11 @@ export default function TeacherMasterDashboard() {
               />
             )}
 
-            {/* TAB 2: STUDENT MANAGEMENT WITH FLEXIBLE ACCESS CONTROLS, REPORTS & MONTHLY SLIPS */}
+            {/* TAB 2: STUDENT MANAGEMENT WITH MULTI-CLASS ENROLLMENT, HALF/FREE CARDS, REPORTS & MONTHLY SLIPS */}
             {activeTab === 'students' && (
               <div className="space-y-6">
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                  {/* Enroll form */}
+                  {/* Multi-Class Enroll Form */}
                   <form onSubmit={handleAddStudent} className="bg-[#0c1322] border border-slate-800/80 p-6 rounded-3xl space-y-4 shadow-xl h-fit">
                     <h3 className="font-bold text-sm text-white flex items-center gap-2">
                       <Plus className="w-4 h-4 text-purple-400" /> {t.enrollNewStudent}
@@ -2380,24 +2600,80 @@ export default function TeacherMasterDashboard() {
                       />
                     </div>
 
-                    <div>
-                      <label className="text-[11px] text-slate-400 font-semibold mb-1 block">{t.indexOptional}</label>
-                      <input
-                        type="text" placeholder={t.indexPlaceholder} value={studentIndex} onChange={(e) => setStudentIndex(e.target.value)}
-                        className="w-full bg-[#070b14] border border-slate-700/60 rounded-xl px-4 py-2 text-xs text-white placeholder-slate-600"
-                      />
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="text-[11px] text-slate-400 font-semibold mb-1 block">{t.indexOptional}</label>
+                        <input
+                          type="text" placeholder="Auto" value={studentIndex} onChange={(e) => setStudentIndex(e.target.value)}
+                          className="w-full bg-[#070b14] border border-slate-700/60 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-600"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] text-slate-400 font-semibold mb-1 block">{t.customPassOptional}</label>
+                        <input
+                          type="text" placeholder="6-digit PIN" value={studentCustomPass} onChange={(e) => setStudentCustomPass(e.target.value)}
+                          className="w-full bg-[#070b14] border border-slate-700/60 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-600"
+                        />
+                      </div>
                     </div>
 
-                    <div>
-                      <label className="text-[11px] text-slate-400 font-semibold mb-1 block">{t.customPassOptional}</label>
-                      <input
-                        type="text" placeholder={t.customPassPlaceholder} value={studentCustomPass} onChange={(e) => setStudentCustomPass(e.target.value)}
-                        className="w-full bg-[#070b14] border border-slate-700/60 rounded-xl px-4 py-2 text-xs text-white placeholder-slate-600"
-                      />
+                    {/* Multi-Class Selection with Payment Type (Full / Half / Free) */}
+                    <div className="space-y-2 pt-1">
+                      <label className="text-[11px] text-purple-300 font-bold block">
+                        {t.selectClassesToEnroll} ({Object.keys(enrollClassSelections).length})
+                      </label>
+                      <div className="space-y-2 max-h-48 overflow-y-auto pr-1 bg-[#070b14] p-2.5 rounded-2xl border border-slate-800">
+                        {courses.map((c) => {
+                          const isChecked = Boolean(enrollClassSelections[c.id]);
+                          const pType = enrollClassSelections[c.id] || 'full';
+
+                          return (
+                            <div
+                              key={c.id}
+                              className={`p-2 rounded-xl border transition flex items-center justify-between gap-2 ${
+                                isChecked
+                                  ? 'bg-[#131c31] border-purple-500/40'
+                                  : 'bg-[#0c1322]/60 border-slate-800/80'
+                              }`}
+                            >
+                              <label className="flex items-center gap-2 cursor-pointer min-w-0 flex-1">
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  onChange={() => handleToggleEnrollClass(c.id)}
+                                  className="w-3.5 h-3.5 accent-purple-500 cursor-pointer flex-shrink-0"
+                                />
+                                <div className="min-w-0">
+                                  <p className="text-[11px] font-bold text-white truncate">{c.title}</p>
+                                  <span className="text-[9px] text-slate-400 font-mono">Rs. {c.monthly_fee}</span>
+                                </div>
+                              </label>
+
+                              {isChecked && (
+                                <select
+                                  value={pType}
+                                  onChange={(e) => handleChangeEnrollClassPaymentType(c.id, e.target.value as PaymentType)}
+                                  className="bg-[#070b14] border border-slate-700 rounded-lg px-2 py-1 text-[10px] font-bold text-emerald-300 focus:outline-none cursor-pointer flex-shrink-0"
+                                >
+                                  <option value="full">{t.payFullLabel}</option>
+                                  <option value="half">{t.payHalfLabel}</option>
+                                  <option value="free">{t.payFreeLabel}</option>
+                                </select>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
 
-                    <button type="submit" className="w-full py-3 bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs rounded-xl transition cursor-pointer shadow-lg shadow-purple-600/30">
-                      {t.enrollGenerateBtn}
+                    <button
+                      type="submit"
+                      disabled={isEnrollingStudent}
+                      className="w-full py-3 bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs rounded-xl transition cursor-pointer shadow-lg shadow-purple-600/30 disabled:opacity-50 flex items-center justify-center gap-2"
+                    >
+                      {isEnrollingStudent && <Loader2 className="w-4 h-4 animate-spin" />}
+                      <span>{t.enrollGenerateBtn}</span>
                     </button>
                   </form>
 
@@ -2415,17 +2691,25 @@ export default function TeacherMasterDashboard() {
                     {students.length === 0 ? (
                       <p className="text-xs text-slate-500 py-8 text-center">{t.noStudentsYet}</p>
                     ) : (
-                      <div className="space-y-3 max-h-[520px] overflow-y-auto pr-1">
+                      <div className="space-y-3 max-h-[560px] overflow-y-auto pr-1">
                         {students.map((st) => {
                           const hasExt = Boolean(todayStr && st.access_until && todayStr <= st.access_until);
                           const inGrace = Boolean(todayStr) && dayOfMonth <= 5;
                           const isAdvanceWindow = Boolean(todayStr) && dayOfMonth >= 25;
+                          const isHalfCard = st.payment_type === 'half';
 
                           return (
                             <div key={st.id} className="p-4 bg-[#131c31] border border-slate-700/60 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
                               <div className="space-y-1.5">
                                 <div className="flex flex-wrap items-center gap-2">
                                   <h4 className="font-bold text-sm text-white">{st.full_name}</h4>
+
+                                  {isHalfCard && (
+                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                                      {t.halfCardBadge}
+                                    </span>
+                                  )}
+
                                   {st.is_free_card ? (
                                     <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
                                       {t.freeCardBadge}
@@ -2470,6 +2754,14 @@ export default function TeacherMasterDashboard() {
                                 >
                                   <ShieldCheck className="w-3.5 h-3.5" />
                                   <span>{t.btnAccess}</span>
+                                </button>
+
+                                <button
+                                  onClick={() => handleOpenAssignClassesModal(st)}
+                                  className="px-3 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/40 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
+                                >
+                                  <FolderPlus className="w-3.5 h-3.5" />
+                                  <span>{t.btnAddClass}</span>
                                 </button>
 
                                 <button
@@ -2522,6 +2814,8 @@ export default function TeacherMasterDashboard() {
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                       {slips.map((slp) => {
                         const isManualEntry = slp.slip_url === 'MANUAL_TEACHER_APPROVAL';
+                        const matchedStudent = students.find((s) => s.id === slp.student_id);
+                        const isHalf = matchedStudent?.payment_type === 'half';
                         const statusLabel =
                           slp.status === 'Approved'
                             ? t.statusApproved
@@ -2533,7 +2827,14 @@ export default function TeacherMasterDashboard() {
                           <div key={slp.id} className="p-4 bg-[#131c31] border border-slate-700/60 rounded-2xl space-y-3">
                             <div className="flex items-start justify-between gap-2">
                               <div>
-                                <h4 className="font-bold text-xs text-white">{slp.students?.full_name}</h4>
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <h4 className="font-bold text-xs text-white">{slp.students?.full_name}</h4>
+                                  {isHalf && (
+                                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                                      50% Half
+                                    </span>
+                                  )}
+                                </div>
                                 <div className="flex items-center gap-2 mt-0.5">
                                   <span className="text-[10px] text-slate-400 font-mono">ID: {slp.students?.index_number}</span>
                                   {slp.billing_month && (
@@ -3089,6 +3390,113 @@ export default function TeacherMasterDashboard() {
         )}
       </main>
 
+      {/* ================= MODAL: ASSIGN ADDITIONAL CLASSES TO EXISTING STUDENT ================= */}
+      {selectedStudentForClasses && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4">
+          <div className="bg-[#0c1322] border border-slate-800 rounded-3xl w-full max-w-lg p-6 md:p-7 shadow-2xl space-y-5">
+            <div className="flex items-start justify-between border-b border-slate-800 pb-4">
+              <div>
+                <h3 className="text-base font-bold text-white flex items-center gap-2">
+                  <FolderPlus className="w-5 h-5 text-indigo-400" />
+                  <span>{t.addClassesModalTitle}</span>
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  {selectedStudentForClasses.full_name} (<span className="font-mono text-purple-400">{selectedStudentForClasses.index_number}</span>)
+                </p>
+              </div>
+              <button
+                onClick={() => setSelectedStudentForClasses(null)}
+                className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-400">{t.addClassesModalDesc}</p>
+
+            <form onSubmit={handleSaveAssignedClasses} className="space-y-4">
+              <div className="space-y-2 max-h-64 overflow-y-auto pr-1 bg-[#070b14] p-3 rounded-2xl border border-slate-800">
+                {courses.map((c) => {
+                  const isAlreadyEnrolled = existingEnrolledIds.has(c.id);
+                  const isChecked = isAlreadyEnrolled || Boolean(extraClassSelections[c.id]);
+                  const pType = extraClassSelections[c.id] || 'full';
+
+                  return (
+                    <div
+                      key={c.id}
+                      className={`p-2.5 rounded-xl border transition flex items-center justify-between gap-2 ${
+                        isAlreadyEnrolled
+                          ? 'bg-slate-900/60 border-slate-800 opacity-60'
+                          : isChecked
+                          ? 'bg-[#131c31] border-indigo-500/40'
+                          : 'bg-[#0c1322]/60 border-slate-800/80'
+                      }`}
+                    >
+                      <label className="flex items-center gap-2.5 cursor-pointer min-w-0 flex-1">
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          disabled={isAlreadyEnrolled}
+                          onChange={() => handleToggleExtraClass(c.id)}
+                          className="w-3.5 h-3.5 accent-indigo-500 cursor-pointer flex-shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-white truncate">{c.title}</p>
+                          <span className="text-[10px] text-slate-400 font-mono">
+                            {c.grade} • Rs. {c.monthly_fee}
+                          </span>
+                        </div>
+                      </label>
+
+                      {isAlreadyEnrolled ? (
+                        <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20 flex-shrink-0">
+                          {t.alreadyEnrolledTag}
+                        </span>
+                      ) : (
+                        isChecked && (
+                          <select
+                            value={pType}
+                            onChange={(e) =>
+                              setExtraClassSelections((prev) => ({
+                                ...prev,
+                                [c.id]: e.target.value as PaymentType
+                              }))
+                            }
+                            className="bg-[#070b14] border border-slate-700 rounded-lg px-2 py-1 text-[10px] font-bold text-emerald-300 focus:outline-none cursor-pointer flex-shrink-0"
+                          >
+                            <option value="full">{t.payFullLabel}</option>
+                            <option value="half">{t.payHalfLabel}</option>
+                            <option value="free">{t.payFreeLabel}</option>
+                          </select>
+                        )
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setSelectedStudentForClasses(null)}
+                  className="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer"
+                >
+                  {t.cancel}
+                </button>
+                <button
+                  type="submit"
+                  disabled={isAssigningClasses || Object.keys(extraClassSelections).length === 0}
+                  className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                >
+                  {isAssigningClasses ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                  <span>{isAssigningClasses ? t.saving : t.saveAssignedClassesBtn}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* ================= MODAL: FLEXIBLE PAYMENT & ACCESS OVERRIDE ================= */}
       {selectedStudentForAccess && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4">
@@ -3178,18 +3586,48 @@ export default function TeacherMasterDashboard() {
                 </div>
               </div>
 
-              <label className="p-4 rounded-2xl bg-[#070b14] border border-slate-800 flex items-center justify-between gap-3 cursor-pointer">
+              {/* Payment Card Category (Full / Half / Free) */}
+              <div className="p-4 rounded-2xl bg-[#070b14] border border-slate-800 space-y-3">
                 <div>
                   <span className="text-xs font-bold text-white block">{t.opt3Title}</span>
                   <span className="text-[11px] text-slate-400">{t.opt3Desc}</span>
                 </div>
-                <input
-                  type="checkbox"
-                  checked={freeCardToggle}
-                  onChange={(e) => setFreeCardToggle(e.target.checked)}
-                  className="w-4 h-4 accent-emerald-500 cursor-pointer"
-                />
-              </label>
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPaymentTypeSelect('full')}
+                    className={`py-2 px-2 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
+                      paymentTypeSelect === 'full'
+                        ? 'bg-purple-600 text-white border-purple-400 shadow'
+                        : 'bg-[#0c1322] text-slate-400 border-slate-700 hover:text-white'
+                    }`}
+                  >
+                    {t.payFullLabel}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPaymentTypeSelect('half')}
+                    className={`py-2 px-2 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
+                      paymentTypeSelect === 'half'
+                        ? 'bg-indigo-600 text-white border-indigo-400 shadow'
+                        : 'bg-[#0c1322] text-slate-400 border-slate-700 hover:text-white'
+                    }`}
+                  >
+                    {t.payHalfLabel}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPaymentTypeSelect('free')}
+                    className={`py-2 px-2 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
+                      paymentTypeSelect === 'free'
+                        ? 'bg-emerald-600 text-white border-emerald-400 shadow'
+                        : 'bg-[#0c1322] text-slate-400 border-slate-700 hover:text-white'
+                    }`}
+                  >
+                    {t.payFreeLabel}
+                  </button>
+                </div>
+              </div>
 
               <div className="flex items-center justify-end gap-2.5 pt-1">
                 <button
