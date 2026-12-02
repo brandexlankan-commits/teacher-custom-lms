@@ -49,7 +49,10 @@ export async function POST(req: Request) {
     const parsedDuration = Number(duration) || 120;
     const parsedMinAttendance = Math.min(parsedDuration, Math.max(1, Number(minAttendanceMinutes) || 30));
 
-    // 3. Create Zoom Live Meeting with Registration (approval_type: 0) + Waiting Room for Anti-Link-Sharing
+    // Set start_time 5 minutes ahead in UTC ISO format so Zoom treats it as a scheduled upcoming meeting (not pre-started)
+    const scheduledStartTime = new Date(Date.now() + 5 * 60 * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+
+    // 3. Create Zoom Live Meeting with Registration (approval_type: 0) + Waiting Room + Strict Host-Start Lock
     let registrationEnabled = true;
     let meetingRes = await fetch('https://api.zoom.us/v2/users/me/meetings', {
       method: 'POST',
@@ -60,16 +63,20 @@ export async function POST(req: Request) {
       body: JSON.stringify({
         topic: topic || 'Live Class Session',
         type: 2,
+        start_time: scheduledStartTime,
+        timezone: 'Asia/Colombo',
         duration: parsedDuration,
         settings: {
           host_video: true,
-          participant_video: true,
+          participant_video: false,
           join_before_host: false,
+          jbh_time: 0,
           mute_upon_entry: true,
           waiting_room: true,
           approval_type: 0, // Auto-approve unique per-student registrants
           registration_type: 1,
-          registrants_email_notification: false
+          registrants_email_notification: false,
+          allow_multiple_devices: false
         }
       })
     });
@@ -88,11 +95,14 @@ export async function POST(req: Request) {
         body: JSON.stringify({
           topic: topic || 'Live Class Session',
           type: 2,
+          start_time: scheduledStartTime,
+          timezone: 'Asia/Colombo',
           duration: parsedDuration,
           settings: {
             host_video: true,
-            participant_video: true,
+            participant_video: false,
             join_before_host: false,
+            jbh_time: 0,
             mute_upon_entry: true,
             waiting_room: true
           }
@@ -112,7 +122,7 @@ export async function POST(req: Request) {
 
     // 4. Save Meeting to Database and Update Course Zoom Link
     if (courseId) {
-      await supabase.from('zoom_meetings').insert([
+      const { error: insertErr } = await supabase.from('zoom_meetings').insert([
         {
           course_id: courseId,
           topic: topic || 'Live Class Session',
@@ -125,6 +135,13 @@ export async function POST(req: Request) {
           start_url: meetingData.start_url
         }
       ]);
+
+      if (insertErr) {
+        return NextResponse.json(
+          { error: `Meeting created on Zoom, but database save failed: ${insertErr.message}` },
+          { status: 500 }
+        );
+      }
 
       await supabase.from('courses').update({ zoom_link: meetingData.join_url }).eq('id', courseId);
     }
