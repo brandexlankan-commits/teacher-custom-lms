@@ -6,7 +6,6 @@ import Link from 'next/link';
 import {
   ShieldCheck,
   GraduationCap,
-  Users,
   ArrowRight,
   Globe,
   KeyRound,
@@ -19,33 +18,27 @@ import {
 } from 'lucide-react';
 
 type Lang = 'en' | 'ta';
-type LoginRole = 'student' | 'teacher';
 
 const HOME_UI_TEXT = {
   en: {
     tagline: 'Education changes the world',
-    officialPortalBadge: 'Official Learning Portal',
+    officialPortalBadge: 'Official Student Portal',
     heroPill: 'Live Zoom Classes • Timed Exams • Tutes • Progress Reports',
     heroHighlight: 'Smart Online Learning Portal',
     heroDesc:
       'Official digital classroom of Science Hub - Jaffna featuring automated attendance tracking, anti-cheat timed online exams, PDF study tutes, and 1-click official progress reports.',
-    loginBoxTitle: 'Portal Sign In',
-    loginBoxSubtitle: 'Enter your Student Index / WhatsApp or Teacher credentials',
-    studentTab: 'Student Login',
-    teacherTab: 'Teacher Login',
+    loginBoxTitle: 'Student Sign In',
+    loginBoxSubtitle: 'Enter your Student Index Number / WhatsApp and Password',
     studentIdLabel: 'Student Index Number or WhatsApp',
     studentIdPlaceholder: 'e.g. ST-1001 or 0771234567',
-    teacherUserLabel: 'Teacher Admin Username',
-    teacherUserPlaceholder: 'Enter admin username',
     passwordLabel: 'Password',
     passwordPlaceholder: '••••••••',
     studentPassHint: '* First-time students can use their registered WhatsApp number if no custom PIN was set.',
     signInStudentBtn: 'Sign In to Student Portal',
-    signInTeacherBtn: 'Sign In to Control Panel',
     verifyingBtn: 'Verifying Credentials...',
-    deviceSecurityNote: 'Hardware 1-Device Security Active for Students',
-    activeSessionBanner: 'You already have an active session:',
-    continueDashboardBtn: 'Continue to Dashboard →',
+    deviceSecurityNote: 'Hardware 1-Device Security Active',
+    activeSessionBanner: 'You already have an active student session:',
+    continueDashboardBtn: 'Continue to Classroom →',
     feature1Title: '1-Click Live Zoom',
     feature1Desc: 'Protected attendance-verified live classes',
     feature2Title: 'Anti-Cheat Exams',
@@ -53,32 +46,27 @@ const HOME_UI_TEXT = {
     feature3Title: 'Tutes & Recordings',
     feature3Desc: 'HD lesson vault & downloadable PDFs',
     footerTagline: 'Education changes the world',
-    invalidCredentialsError: 'Invalid username/index or password. Please check and try again.'
+    invalidCredentialsError: 'Invalid student index/WhatsApp or password. Please check and try again.'
   },
   ta: {
     tagline: 'கல்வி உலகை மாற்றும்',
-    officialPortalBadge: 'உத்தியோகபூர்வ கற்றல் தளம்',
+    officialPortalBadge: 'உத்தியோகபூர்வ மாணவர் தளம்',
     heroPill: 'நேரடி Zoom வகுப்புகள் • நேரப் பரீட்சைகள் • பயிற்சித் தாள்கள் • முன்னேற்ற அறிக்கைகள்',
     heroHighlight: 'நவீன இணையக் கற்றல் தளம்',
     heroDesc:
       'தானியங்கி வருகைப் பதிவு, மோசடித் தடுப்பு கொண்ட நேர இணையப் பரீட்சைகள், PDF கற்றல் குறிப்புகள் மற்றும் உடனடி உத்தியோகபூர்வ முன்னேற்ற அறிக்கைகளை உள்ளடக்கிய Science Hub - Jaffna இன் உத்தியோகபூர்வ டிஜிட்டல் வகுப்பறை.',
-    loginBoxTitle: 'தளத்தில் உள்நுழையவும்',
-    loginBoxSubtitle: 'மாணவர் சுட்டெண் / WhatsApp அல்லது ஆசிரியர் விவரங்களை உள்ளிடவும்',
-    studentTab: 'மாணவர் உள்நுழைவு',
-    teacherTab: 'ஆசிரியர் உள்நுழைவு',
+    loginBoxTitle: 'மாணவர் உள்நுழைவு',
+    loginBoxSubtitle: 'உங்கள் மாணவர் சுட்டெண் / WhatsApp மற்றும் கடவுச்சொல்லை உள்ளிடவும்',
     studentIdLabel: 'மாணவர் சுட்டெண் (Index No) அல்லது WhatsApp',
     studentIdPlaceholder: 'உதா: ST-1001 அல்லது 0771234567',
-    teacherUserLabel: 'ஆசிரியர் நிர்வாகப் பயனர்பெயர்',
-    teacherUserPlaceholder: 'நிர்வாகப் பயனர்பெயரை உள்ளிடவும்',
     passwordLabel: 'கடவுச்சொல்',
     passwordPlaceholder: '••••••••',
     studentPassHint: '* கடவுச்சொல் தெரியாவிட்டால் உங்கள் பதிவு செய்யப்பட்ட WhatsApp எண்ணை உள்ளிடவும்.',
     signInStudentBtn: 'மாணவர் தளத்தில் உள்நுழையவும்',
-    signInTeacherBtn: 'கட்டுப்பாட்டுப் பலகத்தில் உள்நுழையவும்',
     verifyingBtn: 'சரிபார்க்கப்படுகிறது...',
-    deviceSecurityNote: 'மாணவர்களுக்கு 1-சாதன வன்பொருள் பாதுகாப்பு செயலில் உள்ளது',
+    deviceSecurityNote: '1-சாதன வன்பொருள் பாதுகாப்பு செயலில் உள்ளது',
     activeSessionBanner: 'நீங்கள் ஏற்கனவே உள்நுழைந்துள்ளீர்கள்:',
-    continueDashboardBtn: 'டாஷ்போர்டுக்குச் செல்லவும் →',
+    continueDashboardBtn: 'வகுப்பறைக்குச் செல்லவும் →',
     feature1Title: 'நேரடி Zoom வகுப்புகள்',
     feature1Desc: 'வருகை உறுதிப்படுத்தப்பட்ட பாதுகாப்பான வகுப்புகள்',
     feature2Title: 'மோசடித் தடுப்பு பரீட்சைகள்',
@@ -86,7 +74,7 @@ const HOME_UI_TEXT = {
     feature3Title: 'குறிப்புகள் & பதிவுகள்',
     feature3Desc: 'பாடப் பதிவுகள் மற்றும் PDF பயிற்சித் தாள்கள்',
     footerTagline: 'கல்வி உலகை மாற்றும்',
-    invalidCredentialsError: 'பயனர்பெயர் / சுட்டெண் அல்லது கடவுச்சொல் தவறானது. மீண்டும் சரிபார்க்கவும்.'
+    invalidCredentialsError: 'மாணவர் சுட்டெண் / WhatsApp அல்லது கடவுச்சொல் தவறானது. மீண்டும் சரிபார்க்கவும்.'
   }
 } as const;
 
@@ -152,17 +140,15 @@ export default function HomePage() {
   const [currentYear, setCurrentYear] = useState('2026');
   const t = HOME_UI_TEXT[lang];
 
-  // Unified Login States
-  const [role, setRole] = useState<LoginRole>('student');
+  // Student-Only Login States
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Existing Active Session Banner
-  const [existingSession, setExistingSession] = useState<{
-    role: LoginRole;
+  // Existing Active Student Session Banner
+  const [existingStudent, setExistingStudent] = useState<{
     label: string;
     href: string;
   } | null>(null);
@@ -171,30 +157,18 @@ export default function HomePage() {
     setCurrentYear(String(new Date().getFullYear()));
     const savedLang =
       localStorage.getItem('lms_portal_lang') ||
-      localStorage.getItem('lms_student_lang') ||
-      localStorage.getItem('lms_teacher_lang');
+      localStorage.getItem('lms_student_lang');
     if (savedLang === 'ta' || savedLang === 'en') {
       setLang(savedLang);
     }
 
-    // Check if Student or Teacher is already logged in
-    const teacherAuth = localStorage.getItem('lms_teacher_session');
-    if (teacherAuth === 'authenticated') {
-      setExistingSession({
-        role: 'teacher',
-        label: 'Teacher Master Control Panel',
-        href: '/teacher'
-      });
-      return;
-    }
-
+    // Check only if a Student is already logged in
     const studentSessionRaw = localStorage.getItem('lms_student_session');
     if (studentSessionRaw) {
       try {
         const parsed = JSON.parse(studentSessionRaw);
         if (parsed?.id) {
-          setExistingSession({
-            role: 'student',
+          setExistingStudent({
             label: `${parsed.full_name || 'Student'} (${parsed.index_number || ''})`,
             href: '/student'
           });
@@ -209,38 +183,9 @@ export default function HomePage() {
     setLang(newLang);
     localStorage.setItem('lms_portal_lang', newLang);
     localStorage.setItem('lms_student_lang', newLang);
-    localStorage.setItem('lms_teacher_lang', newLang);
   };
 
-  const attemptStudentLogin = async (cleanId: string, cleanPass: string) => {
-    const deviceFingerprint = generateHardwareFingerprint();
-    const res = await fetch('/api/student-auth', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        identifier: cleanId,
-        password: cleanPass,
-        deviceFingerprint
-      })
-    });
-    const data = await res.json();
-    return { ok: res.ok, status: res.status, data };
-  };
-
-  const attemptTeacherLogin = async (cleanUser: string, cleanPass: string) => {
-    const res = await fetch('/api/teacher-auth', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        username: cleanUser,
-        password: cleanPass
-      })
-    });
-    const data = await res.json();
-    return { ok: res.ok, status: res.status, data };
-  };
-
-  const handleUnifiedLogin = async (e: React.FormEvent) => {
+  const handleStudentLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
     const cleanId = identifier.trim();
@@ -250,48 +195,31 @@ export default function HomePage() {
     setIsSubmitting(true);
 
     try {
-      if (role === 'student') {
-        const stuRes = await attemptStudentLogin(cleanId, cleanPass);
-        if (stuRes.ok && stuRes.data?.student) {
-          localStorage.setItem('lms_student_session', JSON.stringify(stuRes.data.student));
-          router.push('/student');
-          return;
-        }
+      const deviceFingerprint = generateHardwareFingerprint();
+      const res = await fetch('/api/student-auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          identifier: cleanId,
+          password: cleanPass,
+          deviceFingerprint
+        })
+      });
+      const data = await res.json();
 
-        // If device-locked error (403), show exact device lock message immediately
-        if (stuRes.status === 403) {
-          setErrorMsg(stuRes.data?.error || t.invalidCredentialsError);
-          setIsSubmitting(false);
-          return;
-        }
-
-        // Smart fallback: if teacher typed admin username while on Student tab, auto-check Teacher Auth
-        const teaRes = await attemptTeacherLogin(cleanId, cleanPass);
-        if (teaRes.ok) {
-          localStorage.setItem('lms_teacher_session', 'authenticated');
-          router.push('/teacher');
-          return;
-        }
-
-        setErrorMsg(stuRes.data?.error || t.invalidCredentialsError);
-      } else {
-        const teaRes = await attemptTeacherLogin(cleanId, cleanPass);
-        if (teaRes.ok) {
-          localStorage.setItem('lms_teacher_session', 'authenticated');
-          router.push('/teacher');
-          return;
-        }
-
-        // Smart fallback: if student typed Index No while on Teacher tab, auto-check Student Auth
-        const stuRes = await attemptStudentLogin(cleanId, cleanPass);
-        if (stuRes.ok && stuRes.data?.student) {
-          localStorage.setItem('lms_student_session', JSON.stringify(stuRes.data.student));
-          router.push('/student');
-          return;
-        }
-
-        setErrorMsg(teaRes.data?.error || t.invalidCredentialsError);
+      if (res.ok && data?.student) {
+        localStorage.setItem('lms_student_session', JSON.stringify(data.student));
+        router.push('/student');
+        return;
       }
+
+      if (res.status === 403) {
+        setErrorMsg(data?.error || t.invalidCredentialsError);
+        setIsSubmitting(false);
+        return;
+      }
+
+      setErrorMsg(data?.error || t.invalidCredentialsError);
     } catch (err: any) {
       setErrorMsg('Connection Error: ' + (err?.message || 'Please try again.'));
     } finally {
@@ -300,7 +228,7 @@ export default function HomePage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#070b14] text-white flex flex-col justify-between selection:bg-purple-500 selection:text-white font-sans">
+    <div className="min-h-screen bg-[#070b14] text-white flex flex-col justify-between selection:bg-indigo-500 selection:text-white font-sans">
       {/* Top Navbar */}
       <header className="border-b border-slate-800/80 px-4 md:px-6 py-4 bg-[#0c1322] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -332,25 +260,25 @@ export default function HomePage() {
             </select>
           </div>
 
-          <span className="hidden sm:inline-block text-[11px] font-mono px-3 py-1 rounded-full bg-purple-500/10 border border-purple-500/20 text-purple-300">
+          <span className="hidden sm:inline-block text-[11px] font-mono px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-300">
             {t.officialPortalBadge}
           </span>
         </div>
       </header>
 
-      {/* Main Split Hero + Unified Login Portal */}
+      {/* Main Split Hero + Student Login Portal */}
       <main className="max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 md:py-12">
-        {/* Active Session Quick Resume Banner */}
-        {existingSession && (
+        {/* Active Student Session Quick Resume Banner */}
+        {existingStudent && (
           <div className="mb-6 p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-xs text-emerald-300">
               <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
               <span>
-                {t.activeSessionBanner} <strong className="text-white">{existingSession.label}</strong>
+                {t.activeSessionBanner} <strong className="text-white">{existingStudent.label}</strong>
               </span>
             </div>
             <Link
-              href={existingSession.href}
+              href={existingStudent.href}
               className="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition"
             >
               {t.continueDashboardBtn}
@@ -368,8 +296,8 @@ export default function HomePage() {
                 className="w-20 h-20 sm:w-24 sm:h-24 rounded-full object-cover bg-white p-1 shadow-2xl shadow-emerald-500/20 ring-2 ring-emerald-400/50 flex-shrink-0"
               />
 
-              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-purple-500/10 border border-purple-500/20 text-purple-300 text-xs font-semibold">
-                <ShieldCheck className="w-4 h-4 text-purple-400 flex-shrink-0" />
+              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 text-xs font-semibold">
+                <ShieldCheck className="w-4 h-4 text-indigo-400 flex-shrink-0" />
                 <span>{t.heroPill}</span>
               </div>
             </div>
@@ -377,7 +305,7 @@ export default function HomePage() {
             <div className="space-y-3">
               <h2 className="text-3xl sm:text-5xl font-black tracking-tight text-white leading-tight">
                 Science Hub - Jaffna <br />
-                <span className="bg-gradient-to-r from-emerald-400 via-purple-400 to-indigo-300 bg-clip-text text-transparent">
+                <span className="bg-gradient-to-r from-emerald-400 via-indigo-400 to-purple-300 bg-clip-text text-transparent">
                   {t.heroHighlight}
                 </span>
               </h2>
@@ -393,57 +321,25 @@ export default function HomePage() {
                 <p className="text-[11px] text-slate-400 leading-relaxed">{t.feature1Desc}</p>
               </div>
               <div className="p-4 rounded-2xl bg-[#0c1322] border border-slate-800/80 space-y-1">
-                <h3 className="text-xs font-bold text-purple-400">{t.feature2Title}</h3>
+                <h3 className="text-xs font-bold text-indigo-400">{t.feature2Title}</h3>
                 <p className="text-[11px] text-slate-400 leading-relaxed">{t.feature2Desc}</p>
               </div>
               <div className="p-4 rounded-2xl bg-[#0c1322] border border-slate-800/80 space-y-1">
-                <h3 className="text-xs font-bold text-indigo-400">{t.feature3Title}</h3>
+                <h3 className="text-xs font-bold text-purple-400">{t.feature3Title}</h3>
                 <p className="text-[11px] text-slate-400 leading-relaxed">{t.feature3Desc}</p>
               </div>
             </div>
           </div>
 
-          {/* Right Unified Login Card */}
+          {/* Right Student-Only Login Card */}
           <div className="lg:col-span-5">
             <div className="bg-[#0c1322] border border-slate-800/90 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
-              <div className="space-y-1 text-center">
+              <div className="flex flex-col items-center text-center space-y-2">
+                <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+                  <GraduationCap className="w-6 h-6" />
+                </div>
                 <h3 className="text-xl font-black text-white">{t.loginBoxTitle}</h3>
                 <p className="text-xs text-slate-400">{t.loginBoxSubtitle}</p>
-              </div>
-
-              {/* Role Switcher Tabs (Student / Teacher) */}
-              <div className="grid grid-cols-2 gap-1.5 bg-[#070b14] p-1.5 rounded-2xl border border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRole('student');
-                    setErrorMsg('');
-                  }}
-                  className={`py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer ${
-                    role === 'student'
-                      ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  <GraduationCap className="w-4 h-4" />
-                  <span>{t.studentTab}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRole('teacher');
-                    setErrorMsg('');
-                  }}
-                  className={`py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer ${
-                    role === 'teacher'
-                      ? 'bg-purple-600 text-white shadow-lg shadow-purple-600/30'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  <Users className="w-4 h-4" />
-                  <span>{t.teacherTab}</span>
-                </button>
               </div>
 
               {errorMsg && (
@@ -453,19 +349,17 @@ export default function HomePage() {
                 </div>
               )}
 
-              <form onSubmit={handleUnifiedLogin} className="space-y-4">
+              <form onSubmit={handleStudentLogin} className="space-y-4">
                 <div>
                   <label className="text-xs font-semibold text-slate-300 block mb-1.5">
-                    {role === 'student' ? t.studentIdLabel : t.teacherUserLabel}
+                    {t.studentIdLabel}
                   </label>
                   <input
                     type="text"
-                    placeholder={
-                      role === 'student' ? t.studentIdPlaceholder : t.teacherUserPlaceholder
-                    }
+                    placeholder={t.studentIdPlaceholder}
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
-                    className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-3 text-xs text-white focus:outline-none focus:border-purple-500 transition"
+                    className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-3 text-xs text-white focus:outline-none focus:border-indigo-500 transition"
                     required
                   />
                 </div>
@@ -480,7 +374,7 @@ export default function HomePage() {
                       placeholder={t.passwordPlaceholder}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="w-full bg-[#070b14] border border-slate-700 rounded-xl pl-4 pr-10 py-3 text-xs text-white focus:outline-none focus:border-purple-500 transition"
+                      className="w-full bg-[#070b14] border border-slate-700 rounded-xl pl-4 pr-10 py-3 text-xs text-white focus:outline-none focus:border-indigo-500 transition"
                       required
                     />
                     <button
@@ -492,46 +386,32 @@ export default function HomePage() {
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
-                  {role === 'student' && (
-                    <span className="text-[10px] text-slate-500 mt-1.5 block leading-relaxed">
-                      {t.studentPassHint}
-                    </span>
-                  )}
+                  <span className="text-[10px] text-slate-500 mt-1.5 block leading-relaxed">
+                    {t.studentPassHint}
+                  </span>
                 </div>
 
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className={`w-full py-3.5 text-white font-bold text-xs rounded-xl transition flex items-center justify-center gap-2 shadow-lg cursor-pointer disabled:opacity-50 ${
-                    role === 'student'
-                      ? 'bg-indigo-600 hover:bg-indigo-500 shadow-indigo-600/30'
-                      : 'bg-purple-600 hover:bg-purple-500 shadow-purple-600/30'
-                  }`}
+                  className="w-full py-3.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/30 cursor-pointer disabled:opacity-50"
                 >
                   {isSubmitting ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
                   ) : (
                     <KeyRound className="w-4 h-4" />
                   )}
-                  <span>
-                    {isSubmitting
-                      ? t.verifyingBtn
-                      : role === 'student'
-                      ? t.signInStudentBtn
-                      : t.signInTeacherBtn}
-                  </span>
+                  <span>{isSubmitting ? t.verifyingBtn : t.signInStudentBtn}</span>
                   {!isSubmitting && <ArrowRight className="w-4 h-4" />}
                 </button>
               </form>
 
-              {role === 'student' && (
-                <div className="pt-2 text-center border-t border-slate-800/80">
-                  <span className="text-[11px] text-slate-500 flex items-center justify-center gap-1.5">
-                    <Smartphone className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>{t.deviceSecurityNote}</span>
-                  </span>
-                </div>
-              )}
+              <div className="pt-2 text-center border-t border-slate-800/80">
+                <span className="text-[11px] text-slate-500 flex items-center justify-center gap-1.5">
+                  <Smartphone className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>{t.deviceSecurityNote}</span>
+                </span>
+              </div>
             </div>
           </div>
         </div>
