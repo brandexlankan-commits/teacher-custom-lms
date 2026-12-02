@@ -8,7 +8,7 @@ import {
   Download, ShieldCheck, PlaySquare, 
   Lock, X, CreditCard, AlertCircle, LogOut, KeyRound, Smartphone, Upload, Loader2,
   ShieldAlert, ArrowRight, MessageSquare, Play, Pause, RotateCcw, RotateCw,
-  Volume2, VolumeX, Maximize, Globe, Layers
+  Volume2, VolumeX, Maximize, Globe, Layers, ChevronDown
 } from 'lucide-react';
 
 type Lang = 'en' | 'ta';
@@ -44,7 +44,7 @@ const STUDENT_UI_TEXT = {
     logoutBtn: 'Logout',
 
     // Class Switcher
-    selectClassLabel: 'Enrolled Classes:',
+    selectClassLabel: 'Select Your Class:',
     fullCardBadge: 'Full Card',
     halfCardBadge: 'Half Card (50%)',
     freeCardBadge: 'Free Card',
@@ -188,7 +188,7 @@ const STUDENT_UI_TEXT = {
     logoutBtn: 'வெளியேறு',
 
     // Class Switcher
-    selectClassLabel: 'இணைந்த வகுப்புகள்:',
+    selectClassLabel: 'வகுப்பைத் தேர்ந்தெடுக்கவும்:',
     fullCardBadge: 'முழு அட்டை (Full)',
     halfCardBadge: 'அரை அட்டை (50%)',
     freeCardBadge: 'இலவச அட்டை (Free)',
@@ -813,11 +813,14 @@ export default function StudentPortal() {
     }
   };
 
-  const handleSelectCourse = async (enrollmentRecord: any) => {
-    if (!studentInfo || enrollmentRecord.courses?.id === currentCourse?.id) return;
+  const handleSelectCourseById = async (selectedCourseId: string) => {
+    if (!studentInfo || String(selectedCourseId) === String(currentCourse?.id)) return;
+    const matchedEnr = allEnrollments.find((e: any) => String(e.courses?.id) === String(selectedCourseId));
+    if (!matchedEnr) return;
+
     setIsSwitchingCourse(true);
     try {
-      await loadCourseResources(studentInfo.id, enrollmentRecord);
+      await loadCourseResources(studentInfo.id, matchedEnr);
     } finally {
       setIsSwitchingCourse(false);
     }
@@ -850,7 +853,7 @@ export default function StudentPortal() {
       phone: stu.whatsapp_number
     });
 
-    // Fetch enrollments & courses directly (avoids foreign key join schema cache or missing created_at column issues)
+    // Fetch enrollments & courses directly and deduplicate by course_id
     const { data: rawEnrollments, error: enrErr } = await supabase
       .from('enrollments')
       .select('*')
@@ -862,17 +865,26 @@ export default function StudentPortal() {
 
     let validEnrollments: any[] = [];
     if (rawEnrollments && rawEnrollments.length > 0) {
-      const courseIds = rawEnrollments.map((e: any) => e.course_id).filter(Boolean);
+      const uniqueByCourseId = new Map<string, any>();
+      rawEnrollments.forEach((e: any) => {
+        if (e.course_id && !uniqueByCourseId.has(String(e.course_id))) {
+          uniqueByCourseId.set(String(e.course_id), e);
+        }
+      });
+
+      const dedupedRaw = Array.from(uniqueByCourseId.values());
+      const courseIds = dedupedRaw.map((e: any) => e.course_id);
+
       const { data: courseRows } = await supabase
         .from('courses')
         .select('*')
         .in('id', courseIds);
 
-      const courseMap = new Map((courseRows || []).map((c: any) => [c.id, c]));
+      const courseMap = new Map((courseRows || []).map((c: any) => [String(c.id), c]));
 
-      validEnrollments = rawEnrollments
+      validEnrollments = dedupedRaw
         .map((e: any) => {
-          const matchedCourse = courseMap.get(e.course_id);
+          const matchedCourse = courseMap.get(String(e.course_id));
           if (!matchedCourse) return null;
           return {
             ...e,
@@ -1352,48 +1364,49 @@ export default function StudentPortal() {
 
       <main className="max-w-5xl mx-auto p-6 space-y-6">
 
-        {/* MULTI-CLASS ENROLLMENT SWITCHER (Visible when enrolled in 2 or more classes) */}
-        {allEnrollments.length > 1 && (
-          <div className="bg-[#0c1322] border border-slate-800/90 p-3.5 rounded-2xl flex flex-wrap items-center gap-2.5 shadow-lg">
-            <span className="text-xs font-bold text-slate-400 flex items-center gap-1.5 mr-1">
-              <Layers className="w-4 h-4 text-purple-400" />
-              {t.selectClassLabel}
-            </span>
-            {allEnrollments.map((enr) => {
-              const cls = enr.courses;
-              const isSelected = cls?.id === currentCourse?.id;
-              const pType = String(enr.payment_type || 'full').toLowerCase();
-              const badgeLabel =
-                enr.is_free_card || pType === 'free'
-                  ? t.freeCardBadge
-                  : pType === 'half'
-                  ? t.halfCardBadge
-                  : t.fullCardBadge;
+        {/* TOP CLEAN DROPDOWN CLASS SELECTOR */}
+        {allEnrollments.length > 0 && (
+          <div className="bg-[#0c1322] border border-slate-800/90 px-4 py-3.5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
+            <div className="flex items-center gap-2">
+              <Layers className="w-4 h-4 text-purple-400 flex-shrink-0" />
+              <span className="text-xs font-bold text-slate-300">{t.selectClassLabel}</span>
+            </div>
 
-              return (
-                <button
-                  key={enr.id || cls.id}
-                  type="button"
-                  disabled={isSwitchingCourse}
-                  onClick={() => handleSelectCourse(enr)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer border ${
-                    isSelected
-                      ? 'bg-purple-600 border-purple-400 text-white shadow-md shadow-purple-600/30'
-                      : 'bg-[#070b14] border-slate-700 text-slate-300 hover:border-purple-500/50 hover:text-white'
-                  }`}
-                >
-                  <span>{cls.title}</span>
-                  <span
-                    className={`text-[9px] px-1.5 py-0.5 rounded font-mono ${
-                      isSelected ? 'bg-white/20 text-white' : 'bg-slate-800 text-slate-400'
-                    }`}
-                  >
-                    {badgeLabel}
-                  </span>
-                </button>
-              );
-            })}
-            {isSwitchingCourse && <Loader2 className="w-4 h-4 text-purple-400 animate-spin ml-auto" />}
+            <div className="relative flex-1 sm:max-w-md">
+              <select
+                value={currentCourse?.id ? String(currentCourse.id) : ''}
+                disabled={isSwitchingCourse}
+                onChange={(e) => handleSelectCourseById(e.target.value)}
+                aria-label="Select Enrolled Class"
+                className="w-full appearance-none bg-[#070b14] border border-purple-500/40 hover:border-purple-400 rounded-xl pl-3.5 pr-9 py-2.5 text-xs font-bold text-white focus:outline-none focus:border-purple-500 transition cursor-pointer disabled:opacity-60"
+              >
+                {allEnrollments.map((enr) => {
+                  const cls = enr.courses;
+                  const pType = String(enr.payment_type || 'full').toLowerCase();
+                  const badgeLabel =
+                    enr.is_free_card || pType === 'free'
+                      ? t.freeCardBadge
+                      : pType === 'half'
+                      ? t.halfCardBadge
+                      : t.fullCardBadge;
+                  const meta = [cls.grade, cls.class_type].filter(Boolean).join(' • ');
+
+                  return (
+                    <option key={cls.id} value={String(cls.id)} className="bg-[#0c1322] text-white">
+                      {cls.title} {meta ? `(${meta})` : ''} — [{badgeLabel}]
+                    </option>
+                  );
+                })}
+              </select>
+
+              <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-purple-400">
+                {isSwitchingCourse ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <ChevronDown className="w-4 h-4" />
+                )}
+              </div>
+            </div>
           </div>
         )}
 

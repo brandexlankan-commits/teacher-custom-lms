@@ -12,7 +12,8 @@ import {
   Unlock, CreditCard, PlaySquare, FileText, Trash2,
   Copy, Key, BarChart3, Award, Calendar, X, LogOut, Upload, Clock,
   ShieldAlert, MessageSquare, ChevronDown, ChevronUp, Edit3, RefreshCw,
-  TrendingUp, TrendingDown, Minus, Printer, ShieldCheck, Globe, QrCode, FolderPlus
+  TrendingUp, TrendingDown, Minus, Printer, ShieldCheck, Globe, QrCode, FolderPlus,
+  Search, GraduationCap
 } from 'lucide-react';
 
 type Lang = 'en' | 'ta';
@@ -49,9 +50,18 @@ const UI_TEXT = {
     signInBtn: 'Sign In to Control Panel',
     teacherMasterPanel: 'Teacher Master Panel',
     classesHub: 'Classes Hub',
+    studentManagementNav: 'Student Management',
     zoomAccount: 'Zoom Account',
     studentView: 'Student View',
     logout: 'Logout',
+
+    // Top Student Management Sub-Tabs
+    subTabLms: 'Learning Management System',
+    subTabPhysical: 'Physical Class',
+    allRegisteredStudentsTitle: 'All Registered LMS Students',
+    searchStudentsPlaceholder: 'Search by name, Index No, or WhatsApp...',
+    selectPhysicalClassLabel: 'Select Physical Class:',
+    enrolledClassesLabel: 'Classes',
 
     // Zoom Config
     zoomCredsTitle: 'Zoom Account Credentials',
@@ -124,6 +134,7 @@ const UI_TEXT = {
     customPassOptional: 'Custom Password (Optional)',
     customPassPlaceholder: 'Leave blank for a 6-digit PIN',
     selectClassesToEnroll: 'Select Classes & Fee Card Type',
+    selectAtLeastOneClassAlert: 'Please select at least one class to enroll the student.',
     payFullLabel: 'Full (100%)',
     payHalfLabel: 'Half (50%)',
     payFreeLabel: 'Free Card',
@@ -348,9 +359,18 @@ const UI_TEXT = {
     signInBtn: 'கட்டுப்பாட்டுப் பலகத்தில் உள்நுழையவும்',
     teacherMasterPanel: 'ஆசிரியர் முதன்மைப் பலகம்',
     classesHub: 'வகுப்புகள் மையம்',
+    studentManagementNav: 'மாணவர் நிர்வாகம்',
     zoomAccount: 'Zoom கணக்கு',
     studentView: 'மாணவர் பார்வை',
     logout: 'வெளியேறு',
+
+    // Top Student Management Sub-Tabs
+    subTabLms: 'கற்றல் முகாமைத்துவ முறைமை (LMS)',
+    subTabPhysical: 'நேரடி வகுப்பு (Physical Class)',
+    allRegisteredStudentsTitle: 'பதிவு செய்யப்பட்ட அனைத்து LMS மாணவர்கள்',
+    searchStudentsPlaceholder: 'பெயர், சுட்டெண் அல்லது WhatsApp மூலம் தேடுக...',
+    selectPhysicalClassLabel: 'நேரடி வகுப்பைத் தேர்ந்தெடுக்கவும்:',
+    enrolledClassesLabel: 'வகுப்புகள்',
 
     // Zoom Config
     zoomCredsTitle: 'Zoom கணக்கு விவரங்கள்',
@@ -423,6 +443,7 @@ const UI_TEXT = {
     customPassOptional: 'தனிப்பயன் கடவுச்சொல் (விரும்பினால்)',
     customPassPlaceholder: '6-இலக்க PIN எண்ணிற்கு காலியாக விடவும்',
     selectClassesToEnroll: 'வகுப்புகள் & கட்டண வகையைத் தேர்ந்தெடுக்கவும்',
+    selectAtLeastOneClassAlert: 'மாணவரை இணைக்க குறைந்தது ஒரு வகுப்பையாவது தேர்ந்தெடுக்கவும்.',
     payFullLabel: 'முழுக் கட்டணம் (100%)',
     payHalfLabel: 'அரை அட்டை (50%)',
     payFreeLabel: 'இலவச அட்டை (Free)',
@@ -689,7 +710,14 @@ export default function TeacherMasterDashboard() {
   const [authError, setAuthError] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
-  const [mainView, setMainView] = useState<'classes' | 'zoom_config'>('classes');
+  // Top Navigation View ('classes' | 'student_management' | 'zoom_config')
+  const [mainView, setMainView] = useState<'classes' | 'student_management' | 'zoom_config'>('classes');
+  const [studentMgmtSubTab, setStudentMgmtSubTab] = useState<'lms' | 'physical'>('lms');
+  const [allGlobalStudents, setAllGlobalStudents] = useState<any[]>([]);
+  const [globalStudentSearch, setGlobalStudentSearch] = useState('');
+  const [selectedPhysicalCourseId, setSelectedPhysicalCourseId] = useState<string>('');
+  const [physicalCourseStudents, setPhysicalCourseStudents] = useState<any[]>([]);
+
   const [courses, setCourses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -856,8 +884,106 @@ export default function TeacherMasterDashboard() {
   const fetchCourses = async () => {
     setLoading(true);
     const { data } = await supabase.from('courses').select('*').order('created_at', { ascending: false });
-    if (data) setCourses(data);
+    if (data) {
+      setCourses(data);
+      if (data.length > 0 && !selectedPhysicalCourseId) {
+        setSelectedPhysicalCourseId(data[0].id);
+      }
+    }
     setLoading(false);
+  };
+
+  // Load all students & enrollments globally for the top Student Management tab
+  const loadGlobalStudentsDirectory = async (courseListParam?: any[]) => {
+    const activeCoursesList = courseListParam || courses;
+    const courseTitleMap = new Map(activeCoursesList.map((c: any) => [String(c.id), c.title]));
+
+    const [{ data: allStus }, { data: allEnrs }] = await Promise.all([
+      supabase.from('students').select('*').order('created_at', { ascending: false }),
+      supabase.from('enrollments').select('*')
+    ]);
+
+    if (allStus) {
+      const enrByStudent = new Map<string, any[]>();
+      (allEnrs || []).forEach((e: any) => {
+        const list = enrByStudent.get(String(e.student_id)) || [];
+        list.push({
+          ...e,
+          course_title: courseTitleMap.get(String(e.course_id)) || 'Class'
+        });
+        enrByStudent.set(String(e.student_id), list);
+      });
+
+      const enriched = allStus.map((s: any) => ({
+        ...s,
+        enrollmentsList: enrByStudent.get(String(s.id)) || []
+      }));
+
+      setAllGlobalStudents(enriched);
+    }
+  };
+
+  // Load students for a specific Physical Class selected inside Top Student Management -> Physical Class
+  const loadPhysicalClassStudents = async (courseId: string) => {
+    if (!courseId) {
+      setPhysicalCourseStudents([]);
+      return;
+    }
+    const activeMonth = currentMonth || getColomboDateInfo().currentMonth;
+
+    const [{ data: rawEnr }, { data: slp }] = await Promise.all([
+      supabase.from('enrollments').select('*').eq('course_id', courseId),
+      supabase.from('slips').select('*').eq('course_id', courseId)
+    ]);
+
+    if (rawEnr && rawEnr.length > 0) {
+      const studentIds = rawEnr.map((e: any) => e.student_id).filter(Boolean);
+      const { data: stuRows } = await supabase.from('students').select('*').in('id', studentIds);
+      const stuMap = new Map((stuRows || []).map((s: any) => [s.id, s]));
+
+      const approvedStudentIdsThisMonth = new Set(
+        (slp || [])
+          .filter((s: any) => s.status === 'Approved' && (s.billing_month || '') === activeMonth)
+          .map((s: any) => s.student_id)
+      );
+
+      const merged = rawEnr
+        .map((e: any) => {
+          const stu = stuMap.get(e.student_id);
+          if (!stu) return null;
+          const pType: PaymentType =
+            e.payment_type === 'free' || e.is_free_card
+              ? 'free'
+              : e.payment_type === 'half'
+              ? 'half'
+              : 'full';
+          return {
+            ...stu,
+            is_active: e.is_active ?? true,
+            is_free_card: pType === 'free',
+            payment_type: pType,
+            access_until: e.access_until || '',
+            is_current_month_paid: approvedStudentIdsThisMonth.has(e.student_id)
+          };
+        })
+        .filter(Boolean);
+
+      setPhysicalCourseStudents(merged);
+    } else {
+      setPhysicalCourseStudents([]);
+    }
+  };
+
+  const handleOpenTopStudentManagement = async () => {
+    setMainView('student_management');
+    setSelectedCourse(null);
+    setEnrollClassSelections({});
+    await loadGlobalStudentsDirectory();
+    const targetPhysId = selectedPhysicalCourseId || courses[0]?.id || '';
+    if (targetPhysId) {
+      setSelectedPhysicalCourseId(targetPhysId);
+      await loadPhysicalClassStudents(targetPhysId);
+    }
   };
 
   const fetchZoomSettings = async () => {
@@ -1086,7 +1212,7 @@ export default function TeacherMasterDashboard() {
 
   const handleSaveAssignedClasses = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedStudentForClasses || !selectedCourse) return;
+    if (!selectedStudentForClasses) return;
 
     const selectedEntries = Object.entries(extraClassSelections);
     if (selectedEntries.length === 0) {
@@ -1107,7 +1233,12 @@ export default function TeacherMasterDashboard() {
       const { error } = await supabase.from('enrollments').insert(rows);
       if (error) throw new Error(error.message);
 
-      await loadCourseDetails(selectedCourse.id);
+      if (selectedCourse) {
+        await loadCourseDetails(selectedCourse.id);
+      }
+      if (mainView === 'student_management') {
+        await loadGlobalStudentsDirectory();
+      }
       setSelectedStudentForClasses(null);
       alert(t.classesAssignedAlert);
     } catch (err: any) {
@@ -1118,16 +1249,24 @@ export default function TeacherMasterDashboard() {
   };
 
   // Flexible Payment & Access Override Handlers
-  const handleOpenAccessModal = (student: any) => {
+  const handleOpenAccessModal = (student: any, fallbackCourseId?: string) => {
     const info = getColomboDateInfo();
     const defaultMonth = info.dayOfMonth >= 25 ? getSelectableBillingMonths(info.currentMonth)[2] || info.currentMonth : info.currentMonth;
-    setSelectedStudentForAccess(student);
+    const targetCId = selectedCourse?.id || fallbackCourseId || student.enrollmentsList?.[0]?.course_id || '';
+    const matchedEnr = student.enrollmentsList?.find((e: any) => String(e.course_id) === String(targetCId));
+
+    setSelectedStudentForAccess({
+      ...student,
+      targetCourseId: targetCId
+    });
     setManualPayMonth(defaultMonth);
-    setExtensionDateInput(student.access_until || '');
+    setExtensionDateInput(matchedEnr?.access_until ?? student.access_until ?? '');
+    const rawType = matchedEnr?.payment_type ?? student.payment_type;
+    const rawFree = matchedEnr?.is_free_card ?? student.is_free_card;
     const currentPType: PaymentType =
-      student.payment_type === 'free' || student.is_free_card
+      rawType === 'free' || rawFree
         ? 'free'
-        : student.payment_type === 'half'
+        : rawType === 'half'
         ? 'half'
         : 'full';
     setPaymentTypeSelect(currentPType);
@@ -1135,7 +1274,8 @@ export default function TeacherMasterDashboard() {
 
   const handleSaveEnrollmentAccessRules = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedStudentForAccess || !selectedCourse) return;
+    const targetCId = selectedCourse?.id || selectedStudentForAccess?.targetCourseId;
+    if (!selectedStudentForAccess || !targetCId) return;
     setIsSavingAccessOverride(true);
 
     try {
@@ -1147,11 +1287,16 @@ export default function TeacherMasterDashboard() {
           access_until: extensionDateInput.trim() || null
         })
         .eq('student_id', selectedStudentForAccess.id)
-        .eq('course_id', selectedCourse.id);
+        .eq('course_id', targetCId);
 
       if (error) throw new Error(error.message);
 
-      await loadCourseDetails(selectedCourse.id);
+      if (selectedCourse) {
+        await loadCourseDetails(selectedCourse.id);
+      }
+      if (mainView === 'student_management') {
+        await loadGlobalStudentsDirectory();
+      }
       setSelectedStudentForAccess(null);
       alert(t.accessRulesUpdatedAlert);
     } catch (err: any) {
@@ -1163,7 +1308,8 @@ export default function TeacherMasterDashboard() {
 
   const handleManualMarkMonthPaid = async () => {
     const targetMonth = manualPayMonth || getColomboDateInfo().currentMonth;
-    if (!selectedStudentForAccess || !selectedCourse || !targetMonth) return;
+    const targetCId = selectedCourse?.id || selectedStudentForAccess?.targetCourseId;
+    if (!selectedStudentForAccess || !targetCId || !targetMonth) return;
     setIsSavingAccessOverride(true);
 
     try {
@@ -1171,7 +1317,7 @@ export default function TeacherMasterDashboard() {
         .from('slips')
         .select('id')
         .eq('student_id', selectedStudentForAccess.id)
-        .eq('course_id', selectedCourse.id)
+        .eq('course_id', targetCId)
         .eq('billing_month', targetMonth)
         .limit(1)
         .maybeSingle();
@@ -1186,7 +1332,7 @@ export default function TeacherMasterDashboard() {
         const { error } = await supabase.from('slips').insert([
           {
             student_id: selectedStudentForAccess.id,
-            course_id: selectedCourse.id,
+            course_id: targetCId,
             billing_month: targetMonth,
             slip_url: 'MANUAL_TEACHER_APPROVAL',
             status: 'Approved'
@@ -1195,7 +1341,12 @@ export default function TeacherMasterDashboard() {
         if (error) throw new Error(error.message);
       }
 
-      await loadCourseDetails(selectedCourse.id);
+      if (selectedCourse) {
+        await loadCourseDetails(selectedCourse.id);
+      }
+      if (mainView === 'student_management') {
+        await loadGlobalStudentsDirectory();
+      }
       setSelectedStudentForAccess(null);
       const formattedM = formatMonthLabel(targetMonth, lang);
       alert(
@@ -1683,13 +1834,26 @@ export default function TeacherMasterDashboard() {
     alert(t.noticeCopiedAlert);
   };
 
-  const handleAddStudent = async (e: React.FormEvent) => {
+  const handleAddStudent = async (e: React.FormEvent, forcedCourseId?: string) => {
     e.preventDefault();
-    if (!studentName.trim() || !selectedCourse) return;
+    if (!studentName.trim()) return;
 
     const chosenClassEntries = Object.entries(enrollClassSelections);
     const targetEnrollments: [string, PaymentType][] =
-      chosenClassEntries.length > 0 ? chosenClassEntries : [[selectedCourse.id, 'full']];
+      chosenClassEntries.length > 0
+        ? chosenClassEntries
+        : forcedCourseId
+        ? [[forcedCourseId, 'full']]
+        : selectedCourse
+        ? [[selectedCourse.id, 'full']]
+        : [];
+
+    if (targetEnrollments.length === 0) {
+      alert(t.selectAtLeastOneClassAlert);
+      return;
+    }
+
+    const primaryCourseObj = courses.find((c) => c.id === targetEnrollments[0][0]) || selectedCourse || courses[0];
 
     setIsEnrollingStudent(true);
     try {
@@ -1721,7 +1885,7 @@ export default function TeacherMasterDashboard() {
               index_number: autoIndex,
               full_name: studentName.trim(),
               whatsapp_number: cleanPhone,
-              grade: selectedCourse.grade,
+              grade: primaryCourseObj?.grade || 'Grade 10',
               password: autoPassword
             }
           ])
@@ -1757,15 +1921,24 @@ export default function TeacherMasterDashboard() {
       }
 
       const enrolledCourseNames = targetEnrollments
-        .map(([cId]) => courses.find((c) => c.id === cId)?.title || selectedCourse.title)
+        .map(([cId]) => courses.find((c) => c.id === cId)?.title || primaryCourseObj?.title || 'Class')
         .join(', ');
 
       setStudentName('');
       setStudentPhone('');
       setStudentIndex('');
       setStudentCustomPass('');
-      setEnrollClassSelections({ [selectedCourse.id]: 'full' });
-      await loadCourseDetails(selectedCourse.id);
+      setEnrollClassSelections(selectedCourse ? { [selectedCourse.id]: 'full' } : forcedCourseId ? { [forcedCourseId]: 'full' } : {});
+
+      if (selectedCourse) {
+        await loadCourseDetails(selectedCourse.id);
+      }
+      if (mainView === 'student_management') {
+        await loadGlobalStudentsDirectory();
+        if (selectedPhysicalCourseId) {
+          await loadPhysicalClassStudents(selectedPhysicalCourseId);
+        }
+      }
 
       const finalPass = targetStudent.password || autoPassword;
       const credText = lang === 'ta'
@@ -1795,17 +1968,20 @@ export default function TeacherMasterDashboard() {
     }
   };
 
-  const handleCopyStudentLogin = (st: any) => {
-    if (!selectedCourse) return;
+  const handleCopyStudentLogin = (st: any, customTitle?: string) => {
+    const titleLabel =
+      customTitle ||
+      selectedCourse?.title ||
+      (st.enrollmentsList?.map((e: any) => e.course_title).join(', ') || 'Science Hub - Jaffna');
     const finalPass = st.password || st.whatsapp_number || '123456';
     const credText = lang === 'ta'
-      ? `🎓 *Science Hub - Jaffna (${selectedCourse.title}) வகுப்பிற்கு நல்வரவு!*\n\n` +
+      ? `🎓 *Science Hub - Jaffna (${titleLabel}) வகுப்பிற்கு நல்வரவு!*\n\n` +
         `உங்கள் மாணவர் போர்டல் உள்நுழைவு விவரங்கள்:\n` +
         `🔗 மாணவர் போர்டல்: ${window.location.origin}/student\n` +
         `👤 பயனர்பெயர் (Index No): *${st.index_number}*\n` +
         `🔑 கடவுச்சொல்: *${finalPass}*\n\n` +
         `⚠️ உங்கள் தொலைபேசி அல்லது கணினியில் இந்த விவரங்களைப் பயன்படுத்தி உள்நுழையவும். (நீங்கள் முதலில் உள்நுழையும் சாதனத்துடன் உங்கள் கணக்கு பூட்டப்படும்.)`
-      : `🎓 *Welcome to Science Hub - Jaffna (${selectedCourse.title})*\n\n` +
+      : `🎓 *Welcome to Science Hub - Jaffna (${titleLabel})*\n\n` +
         `Your Student Portal Login Details:\n` +
         `🔗 Student Portal: ${window.location.origin}/student\n` +
         `👤 Username (Index No): *${st.index_number}*\n` +
@@ -1824,7 +2000,12 @@ export default function TeacherMasterDashboard() {
     const { error } = await supabase.from('students').update({ device_id: null }).eq('id', studentId);
     if (!error) {
       alert(t.deviceUnlockedAlert);
-      loadCourseDetails(selectedCourse.id);
+      if (selectedCourse) {
+        loadCourseDetails(selectedCourse.id);
+      }
+      if (mainView === 'student_management') {
+        loadGlobalStudentsDirectory();
+      }
     } else {
       alert('Unlock Error: ' + error.message);
     }
@@ -2191,6 +2372,18 @@ export default function TeacherMasterDashboard() {
   const reportAnalytics = selectedStudentForReport ? getProgressAnalytics() : null;
   const selectableMonths = getSelectableBillingMonths(currentMonth);
 
+  const filteredGlobalStudents = allGlobalStudents.filter((st) => {
+    const q = globalStudentSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      String(st.full_name || '').toLowerCase().includes(q) ||
+      String(st.index_number || '').toLowerCase().includes(q) ||
+      String(st.whatsapp_number || '').toLowerCase().includes(q)
+    );
+  });
+
+  const activePhysicalCourseObj = courses.find((c) => String(c.id) === String(selectedPhysicalCourseId)) || courses[0] || null;
+
   // ================= AUTHENTICATED TEACHER DASHBOARD =================
   return (
     <div className="min-h-screen bg-[#070b14] text-white font-sans selection:bg-purple-500 selection:text-white">
@@ -2211,19 +2404,29 @@ export default function TeacherMasterDashboard() {
           </div>
         </div>
 
-        {/* Center Main Nav */}
-        <div className="flex items-center bg-[#070b14] p-1 rounded-2xl border border-slate-800">
+        {/* Center Main Nav: Classes Hub | Student Management | Zoom Account */}
+        <div className="flex items-center bg-[#070b14] p-1 rounded-2xl border border-slate-800 overflow-x-auto">
           <button
             onClick={() => { setMainView('classes'); setSelectedCourse(null); }}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer whitespace-nowrap ${
               mainView === 'classes' ? 'bg-purple-600 text-white shadow-md' : 'text-slate-400 hover:text-white'
             }`}
           >
             <Layers className="w-3.5 h-3.5" /> {t.classesHub}
           </button>
+
+          <button
+            onClick={handleOpenTopStudentManagement}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer whitespace-nowrap ${
+              mainView === 'student_management' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <Users className="w-3.5 h-3.5" /> {t.studentManagementNav}
+          </button>
+
           <button
             onClick={() => setMainView('zoom_config')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer whitespace-nowrap ${
               mainView === 'zoom_config' ? 'bg-blue-600 text-white shadow-md' : 'text-slate-400 hover:text-white'
             }`}
           >
@@ -2267,6 +2470,354 @@ export default function TeacherMasterDashboard() {
       </header>
 
       <main className="max-w-7xl mx-auto p-6 space-y-6">
+
+        {/* TOP STUDENT MANAGEMENT VIEW (LMS REGISTRATION & PHYSICAL CLASS REGISTRATION) */}
+        {mainView === 'student_management' && (
+          <div className="space-y-6">
+            {/* Sub-Tabs: Learning Management System | Physical Class */}
+            <div className="flex flex-wrap items-center justify-between gap-4 bg-[#0c1322] p-4 rounded-3xl border border-slate-800/80 shadow-xl">
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setStudentMgmtSubTab('lms')}
+                  className={`px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
+                    studentMgmtSubTab === 'lms'
+                      ? 'bg-purple-600 text-white shadow-lg shadow-purple-600/30'
+                      : 'bg-[#070b14] text-slate-400 hover:text-white border border-slate-800'
+                  }`}
+                >
+                  <GraduationCap className="w-4 h-4" />
+                  <span>{t.subTabLms}</span>
+                </button>
+
+                <button
+                  onClick={async () => {
+                    setStudentMgmtSubTab('physical');
+                    const targetId = selectedPhysicalCourseId || courses[0]?.id || '';
+                    if (targetId) {
+                      setSelectedPhysicalCourseId(targetId);
+                      await loadPhysicalClassStudents(targetId);
+                    }
+                  }}
+                  className={`px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
+                    studentMgmtSubTab === 'physical'
+                      ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-600/30'
+                      : 'bg-[#070b14] text-slate-400 hover:text-white border border-slate-800'
+                  }`}
+                >
+                  <QrCode className="w-4 h-4" />
+                  <span>{t.subTabPhysical}</span>
+                </button>
+              </div>
+
+              {studentMgmtSubTab === 'physical' && courses.length > 0 && (
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold text-slate-400">{t.selectPhysicalClassLabel}</span>
+                  <select
+                    value={selectedPhysicalCourseId}
+                    onChange={async (e) => {
+                      const newId = e.target.value;
+                      setSelectedPhysicalCourseId(newId);
+                      setEnrollClassSelections({ [newId]: 'full' });
+                      await loadPhysicalClassStudents(newId);
+                    }}
+                    className="bg-[#070b14] border border-emerald-500/40 rounded-xl px-3.5 py-2 text-xs font-bold text-white focus:outline-none cursor-pointer"
+                  >
+                    {courses.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.title} ({c.grade})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+
+            {/* SUB-TAB 1: LEARNING MANAGEMENT SYSTEM (CENTRAL REGISTRATION + MASTER LIST) */}
+            {studentMgmtSubTab === 'lms' && (
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                {/* Central Student Registration Form */}
+                <form onSubmit={(e) => handleAddStudent(e)} className="bg-[#0c1322] border border-slate-800/80 p-6 rounded-3xl space-y-4 shadow-xl h-fit">
+                  <h3 className="font-bold text-sm text-white flex items-center gap-2">
+                    <Plus className="w-4 h-4 text-purple-400" /> {t.enrollNewStudent}
+                  </h3>
+                  <p className="text-[11px] text-slate-400 leading-relaxed">
+                    {t.enrollDesc}
+                  </p>
+
+                  <div>
+                    <label className="text-[11px] text-slate-300 font-semibold mb-1 block">{t.fullName}</label>
+                    <input
+                      type="text" placeholder={t.fullNamePlaceholder} value={studentName} onChange={(e) => setStudentName(e.target.value)}
+                      className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] text-slate-300 font-semibold mb-1 block">{t.whatsappNumber}</label>
+                    <input
+                      type="text" placeholder="0771234567" value={studentPhone} onChange={(e) => setStudentPhone(e.target.value)}
+                      className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="text-[11px] text-slate-400 font-semibold mb-1 block">{t.indexOptional}</label>
+                      <input
+                        type="text" placeholder="Auto" value={studentIndex} onChange={(e) => setStudentIndex(e.target.value)}
+                        className="w-full bg-[#070b14] border border-slate-700/60 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-600"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-[11px] text-slate-400 font-semibold mb-1 block">{t.customPassOptional}</label>
+                      <input
+                        type="text" placeholder="6-digit PIN" value={studentCustomPass} onChange={(e) => setStudentCustomPass(e.target.value)}
+                        className="w-full bg-[#070b14] border border-slate-700/60 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-600"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Select Classes & Fee Card Type */}
+                  <div className="space-y-2 pt-1">
+                    <label className="text-[11px] text-purple-300 font-bold block">
+                      {t.selectClassesToEnroll} ({Object.keys(enrollClassSelections).length})
+                    </label>
+                    <div className="space-y-2 max-h-56 overflow-y-auto pr-1 bg-[#070b14] p-2.5 rounded-2xl border border-slate-800">
+                      {courses.map((c) => {
+                        const isChecked = Boolean(enrollClassSelections[c.id]);
+                        const pType = enrollClassSelections[c.id] || 'full';
+
+                        return (
+                          <div
+                            key={c.id}
+                            className={`p-2 rounded-xl border transition flex items-center justify-between gap-2 ${
+                              isChecked
+                                ? 'bg-[#131c31] border-purple-500/40'
+                                : 'bg-[#0c1322]/60 border-slate-800/80'
+                            }`}
+                          >
+                            <label className="flex items-center gap-2 cursor-pointer min-w-0 flex-1">
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={() => handleToggleEnrollClass(c.id)}
+                                className="w-3.5 h-3.5 accent-purple-500 cursor-pointer flex-shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <p className="text-[11px] font-bold text-white truncate">{c.title}</p>
+                                <span className="text-[9px] text-slate-400 font-mono">Rs. {c.monthly_fee}</span>
+                              </div>
+                            </label>
+
+                            {isChecked && (
+                              <select
+                                value={pType}
+                                onChange={(e) => handleChangeEnrollClassPaymentType(c.id, e.target.value as PaymentType)}
+                                className="bg-[#070b14] border border-slate-700 rounded-lg px-2 py-1 text-[10px] font-bold text-emerald-300 focus:outline-none cursor-pointer flex-shrink-0"
+                              >
+                                <option value="full">{t.payFullLabel}</option>
+                                <option value="half">{t.payHalfLabel}</option>
+                                <option value="free">{t.payFreeLabel}</option>
+                              </select>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isEnrollingStudent}
+                    className="w-full py-3 bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs rounded-xl transition cursor-pointer shadow-lg shadow-purple-600/30 disabled:opacity-50 flex items-center justify-center gap-2"
+                  >
+                    {isEnrollingStudent && <Loader2 className="w-4 h-4 animate-spin" />}
+                    <span>{t.enrollGenerateBtn}</span>
+                  </button>
+                </form>
+
+                {/* All Registered LMS Students List */}
+                <div className="lg:col-span-2 bg-[#0c1322] border border-slate-800/80 p-6 rounded-3xl space-y-4 shadow-xl">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h3 className="font-bold text-sm text-white flex items-center gap-2">
+                        <Users className="w-4 h-4 text-purple-400" /> {t.allRegisteredStudentsTitle} ({filteredGlobalStudents.length})
+                      </h3>
+                    </div>
+
+                    <div className="relative w-full sm:w-64">
+                      <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        placeholder={t.searchStudentsPlaceholder}
+                        value={globalStudentSearch}
+                        onChange={(e) => setGlobalStudentSearch(e.target.value)}
+                        className="w-full bg-[#070b14] border border-slate-700 rounded-xl pl-8 pr-3 py-2 text-xs text-white focus:outline-none focus:border-purple-500"
+                      />
+                    </div>
+                  </div>
+
+                  {filteredGlobalStudents.length === 0 ? (
+                    <p className="text-xs text-slate-500 py-8 text-center">{t.noStudentsYet}</p>
+                  ) : (
+                    <div className="space-y-3 max-h-[600px] overflow-y-auto pr-1">
+                      {filteredGlobalStudents.map((st) => (
+                        <div key={st.id} className="p-4 bg-[#131c31] border border-slate-700/60 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+                          <div className="space-y-1.5 min-w-0">
+                            <h4 className="font-bold text-sm text-white">{st.full_name}</h4>
+
+                            <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+                              <span className="bg-[#070b14] px-2.5 py-1 rounded-lg border border-slate-700 text-purple-400">
+                                {t.userLabel}: <strong>{st.index_number}</strong>
+                              </span>
+                              <span className="bg-[#070b14] px-2.5 py-1 rounded-lg border border-slate-700 text-emerald-400 flex items-center gap-1">
+                                <Key className="w-3 h-3" /> {t.passShortLabel}: <strong>{st.password || st.whatsapp_number || '123456'}</strong>
+                              </span>
+                              <span className="text-slate-400 text-[11px]">
+                                📱 {st.whatsapp_number}
+                              </span>
+                            </div>
+
+                            {st.enrollmentsList && st.enrollmentsList.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                                {st.enrollmentsList.map((enr: any) => (
+                                  <span
+                                    key={enr.id || enr.course_id}
+                                    className="text-[10px] font-semibold px-2 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30"
+                                  >
+                                    {enr.course_title} ({String(enr.payment_type || 'full').toUpperCase()})
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
+                            {st.enrollmentsList?.[0]?.course_id && (
+                              <button
+                                onClick={() => handleOpenAccessModal(st, st.enrollmentsList[0].course_id)}
+                                className="px-3 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
+                              >
+                                <ShieldCheck className="w-3.5 h-3.5" />
+                                <span>{t.btnAccess}</span>
+                              </button>
+                            )}
+
+                            <button
+                              onClick={() => handleOpenAssignClassesModal(st)}
+                              className="px-3 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/40 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
+                            >
+                              <FolderPlus className="w-3.5 h-3.5" />
+                              <span>{t.btnAddClass}</span>
+                            </button>
+
+                            <button
+                              onClick={() => handleOpenStudentReport(st)}
+                              className="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-1.5 transition cursor-pointer shadow-md shadow-blue-600/30"
+                            >
+                              <BarChart3 className="w-3.5 h-3.5" />
+                              <span>{t.btnReport}</span>
+                            </button>
+
+                            <button
+                              onClick={() => handleCopyStudentLogin(st)}
+                              className="px-3 py-2 rounded-xl bg-purple-600/20 hover:bg-purple-600 text-purple-300 hover:text-white border border-purple-500/40 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                              <span>{t.btnLogin}</span>
+                            </button>
+
+                            <button
+                              onClick={() => handleUnlockDevice(st.id)}
+                              className="px-3 py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500 hover:text-slate-900 border border-amber-500/30 text-amber-400 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
+                            >
+                              <Unlock className="w-3.5 h-3.5" />
+                              <span>{t.btnUnlock}</span>
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* SUB-TAB 2: PHYSICAL CLASS REGISTRATION & ATTENDANCE */}
+            {studentMgmtSubTab === 'physical' && activePhysicalCourseObj && (
+              <div className="space-y-6">
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                  {/* Physical Student Registration Form */}
+                  <form
+                    onSubmit={(e) => handleAddStudent(e, activePhysicalCourseObj.id)}
+                    className="bg-[#0c1322] border border-slate-800/80 p-6 rounded-3xl space-y-4 shadow-xl h-fit"
+                  >
+                    <h3 className="font-bold text-sm text-white flex items-center gap-2">
+                      <Plus className="w-4 h-4 text-emerald-400" /> {t.enrollNewStudent} ({activePhysicalCourseObj.title})
+                    </h3>
+                    <p className="text-[11px] text-slate-400 leading-relaxed">
+                      {t.enrollDesc}
+                    </p>
+
+                    <div>
+                      <label className="text-[11px] text-slate-300 font-semibold mb-1 block">{t.fullName}</label>
+                      <input
+                        type="text" placeholder={t.fullNamePlaceholder} value={studentName} onChange={(e) => setStudentName(e.target.value)}
+                        className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-[11px] text-slate-300 font-semibold mb-1 block">{t.whatsappNumber}</label>
+                      <input
+                        type="text" placeholder="0771234567" value={studentPhone} onChange={(e) => setStudentPhone(e.target.value)}
+                        className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="text-[11px] text-slate-400 font-semibold mb-1 block">{t.indexOptional}</label>
+                        <input
+                          type="text" placeholder="Auto" value={studentIndex} onChange={(e) => setStudentIndex(e.target.value)}
+                          className="w-full bg-[#070b14] border border-slate-700/60 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-600"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] text-slate-400 font-semibold mb-1 block">{t.customPassOptional}</label>
+                        <input
+                          type="text" placeholder="6-digit PIN" value={studentCustomPass} onChange={(e) => setStudentCustomPass(e.target.value)}
+                          className="w-full bg-[#070b14] border border-slate-700/60 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-600"
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={isEnrollingStudent}
+                      className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl transition cursor-pointer shadow-lg shadow-emerald-600/30 disabled:opacity-50 flex items-center justify-center gap-2"
+                    >
+                      {isEnrollingStudent && <Loader2 className="w-4 h-4 animate-spin" />}
+                      <span>{t.enrollGenerateBtn}</span>
+                    </button>
+                  </form>
+
+                  {/* Physical Class QR Attendance & Student List */}
+                  <div className="lg:col-span-2">
+                    <PhysicalClassTab
+                      course={activePhysicalCourseObj}
+                      students={physicalCourseStudents}
+                      lang={lang}
+                      onRefreshCourse={() => loadPhysicalClassStudents(activePhysicalCourseObj.id)}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* ZOOM CONFIG VIEW */}
         {mainView === 'zoom_config' && (
@@ -2561,7 +3112,7 @@ export default function TeacherMasterDashboard() {
               </div>
             )}
 
-            {/* TAB: PHYSICAL CLASS (QR ATTENDANCE & CARD MARKING) */}
+            {/* TAB: PHYSICAL CLASS (QR ATTENDANCE & CARD MARKING FOR THIS CLASS) */}
             {activeTab === 'physical' && (
               <PhysicalClassTab
                 course={selectedCourse}
@@ -2571,229 +3122,134 @@ export default function TeacherMasterDashboard() {
               />
             )}
 
-            {/* TAB 2: STUDENT MANAGEMENT WITH MULTI-CLASS ENROLLMENT, HALF/FREE CARDS, REPORTS & MONTHLY SLIPS */}
+            {/* TAB 2: ENROLLED STUDENTS & PARENT REPORTS + BANK SLIPS FOR THIS CLASS */}
             {activeTab === 'students' && (
               <div className="space-y-6">
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                  {/* Multi-Class Enroll Form */}
-                  <form onSubmit={handleAddStudent} className="bg-[#0c1322] border border-slate-800/80 p-6 rounded-3xl space-y-4 shadow-xl h-fit">
+                {/* Enrolled Students & Parent Reports */}
+                <div className="bg-[#0c1322] border border-slate-800/80 p-6 rounded-3xl space-y-4 shadow-xl">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="font-bold text-sm text-white flex items-center gap-2">
-                      <Plus className="w-4 h-4 text-purple-400" /> {t.enrollNewStudent}
+                      <Users className="w-4 h-4 text-purple-400" /> {t.enrolledStudentsTitle}
                     </h3>
-                    <p className="text-[11px] text-slate-400 leading-relaxed">
-                      {t.enrollDesc}
-                    </p>
-
-                    <div>
-                      <label className="text-[11px] text-slate-300 font-semibold mb-1 block">{t.fullName}</label>
-                      <input
-                        type="text" placeholder={t.fullNamePlaceholder} value={studentName} onChange={(e) => setStudentName(e.target.value)}
-                        className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
-                      />
-                    </div>
-
-                    <div>
-                      <label className="text-[11px] text-slate-300 font-semibold mb-1 block">{t.whatsappNumber}</label>
-                      <input
-                        type="text" placeholder="0771234567" value={studentPhone} onChange={(e) => setStudentPhone(e.target.value)}
-                        className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <div>
-                        <label className="text-[11px] text-slate-400 font-semibold mb-1 block">{t.indexOptional}</label>
-                        <input
-                          type="text" placeholder="Auto" value={studentIndex} onChange={(e) => setStudentIndex(e.target.value)}
-                          className="w-full bg-[#070b14] border border-slate-700/60 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-600"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="text-[11px] text-slate-400 font-semibold mb-1 block">{t.customPassOptional}</label>
-                        <input
-                          type="text" placeholder="6-digit PIN" value={studentCustomPass} onChange={(e) => setStudentCustomPass(e.target.value)}
-                          className="w-full bg-[#070b14] border border-slate-700/60 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-600"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Multi-Class Selection with Payment Type (Full / Half / Free) */}
-                    <div className="space-y-2 pt-1">
-                      <label className="text-[11px] text-purple-300 font-bold block">
-                        {t.selectClassesToEnroll} ({Object.keys(enrollClassSelections).length})
-                      </label>
-                      <div className="space-y-2 max-h-48 overflow-y-auto pr-1 bg-[#070b14] p-2.5 rounded-2xl border border-slate-800">
-                        {courses.map((c) => {
-                          const isChecked = Boolean(enrollClassSelections[c.id]);
-                          const pType = enrollClassSelections[c.id] || 'full';
-
-                          return (
-                            <div
-                              key={c.id}
-                              className={`p-2 rounded-xl border transition flex items-center justify-between gap-2 ${
-                                isChecked
-                                  ? 'bg-[#131c31] border-purple-500/40'
-                                  : 'bg-[#0c1322]/60 border-slate-800/80'
-                              }`}
-                            >
-                              <label className="flex items-center gap-2 cursor-pointer min-w-0 flex-1">
-                                <input
-                                  type="checkbox"
-                                  checked={isChecked}
-                                  onChange={() => handleToggleEnrollClass(c.id)}
-                                  className="w-3.5 h-3.5 accent-purple-500 cursor-pointer flex-shrink-0"
-                                />
-                                <div className="min-w-0">
-                                  <p className="text-[11px] font-bold text-white truncate">{c.title}</p>
-                                  <span className="text-[9px] text-slate-400 font-mono">Rs. {c.monthly_fee}</span>
-                                </div>
-                              </label>
-
-                              {isChecked && (
-                                <select
-                                  value={pType}
-                                  onChange={(e) => handleChangeEnrollClassPaymentType(c.id, e.target.value as PaymentType)}
-                                  className="bg-[#070b14] border border-slate-700 rounded-lg px-2 py-1 text-[10px] font-bold text-emerald-300 focus:outline-none cursor-pointer flex-shrink-0"
-                                >
-                                  <option value="full">{t.payFullLabel}</option>
-                                  <option value="half">{t.payHalfLabel}</option>
-                                  <option value="free">{t.payFreeLabel}</option>
-                                </select>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={isEnrollingStudent}
-                      className="w-full py-3 bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs rounded-xl transition cursor-pointer shadow-lg shadow-purple-600/30 disabled:opacity-50 flex items-center justify-center gap-2"
-                    >
-                      {isEnrollingStudent && <Loader2 className="w-4 h-4 animate-spin" />}
-                      <span>{t.enrollGenerateBtn}</span>
-                    </button>
-                  </form>
-
-                  {/* Enrolled Students List */}
-                  <div className="lg:col-span-2 bg-[#0c1322] border border-slate-800/80 p-6 rounded-3xl space-y-4 shadow-xl">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="font-bold text-sm text-white flex items-center gap-2">
-                        <Users className="w-4 h-4 text-purple-400" /> {t.enrolledStudentsTitle}
-                      </h3>
+                    <div className="flex items-center gap-3">
                       <span className="text-xs text-slate-400">
                         {students.length} {t.totalLabel} {currentMonth ? `• ${formatMonthLabel(currentMonth, lang)}` : ''}
                       </span>
+                      <button
+                        type="button"
+                        onClick={handleOpenTopStudentManagement}
+                        className="px-3 py-1.5 rounded-xl bg-purple-600/20 hover:bg-purple-600 text-purple-300 hover:text-white border border-purple-500/30 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" /> {t.enrollNewStudent}
+                      </button>
                     </div>
+                  </div>
 
-                    {students.length === 0 ? (
-                      <p className="text-xs text-slate-500 py-8 text-center">{t.noStudentsYet}</p>
-                    ) : (
-                      <div className="space-y-3 max-h-[560px] overflow-y-auto pr-1">
-                        {students.map((st) => {
-                          const hasExt = Boolean(todayStr && st.access_until && todayStr <= st.access_until);
-                          const inGrace = Boolean(todayStr) && dayOfMonth <= 5;
-                          const isAdvanceWindow = Boolean(todayStr) && dayOfMonth >= 25;
-                          const isHalfCard = st.payment_type === 'half';
+                  {students.length === 0 ? (
+                    <p className="text-xs text-slate-500 py-8 text-center">{t.noStudentsYet}</p>
+                  ) : (
+                    <div className="space-y-3 max-h-[560px] overflow-y-auto pr-1">
+                      {students.map((st) => {
+                        const hasExt = Boolean(todayStr && st.access_until && todayStr <= st.access_until);
+                        const inGrace = Boolean(todayStr) && dayOfMonth <= 5;
+                        const isAdvanceWindow = Boolean(todayStr) && dayOfMonth >= 25;
+                        const isHalfCard = st.payment_type === 'half';
 
-                          return (
-                            <div key={st.id} className="p-4 bg-[#131c31] border border-slate-700/60 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
-                              <div className="space-y-1.5">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <h4 className="font-bold text-sm text-white">{st.full_name}</h4>
-
-                                  {isHalfCard && (
-                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                                      {t.halfCardBadge}
-                                    </span>
-                                  )}
-
-                                  {st.is_free_card ? (
-                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                                      {t.freeCardBadge}
-                                    </span>
-                                  ) : st.is_current_month_paid ? (
-                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                                      {t.paidBadge} ({currentMonth}) {isAdvanceWindow ? `• ${t.nextMonthOpen}` : ''}
-                                    </span>
-                                  ) : hasExt ? (
-                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-500/15 text-blue-300 border border-blue-500/30">
-                                      {t.extendedUntil} {st.access_until}
-                                    </span>
-                                  ) : inGrace ? (
-                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
-                                      {t.gracePeriodBadge}
-                                    </span>
-                                  ) : (
-                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-red-500/15 text-red-400 border border-red-500/30">
-                                      {t.paymentDueLocked}
-                                    </span>
-                                  )}
-                                </div>
-                                
-                                <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
-                                  <span className="bg-[#070b14] px-2.5 py-1 rounded-lg border border-slate-700 text-purple-400">
-                                    {t.userLabel}: <strong>{st.index_number}</strong>
-                                  </span>
-                                  <span className="bg-[#070b14] px-2.5 py-1 rounded-lg border border-slate-700 text-emerald-400 flex items-center gap-1">
-                                    <Key className="w-3 h-3" /> {t.passShortLabel}: <strong>{st.password || st.whatsapp_number || '123456'}</strong>
-                                  </span>
-                                  <span className="text-slate-400 text-[11px]">
-                                    📱 {st.whatsapp_number}
-                                  </span>
-                                </div>
-                              </div>
-
-                              {/* Actions */}
+                        return (
+                          <div key={st.id} className="p-4 bg-[#131c31] border border-slate-700/60 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+                            <div className="space-y-1.5">
                               <div className="flex flex-wrap items-center gap-2">
-                                <button
-                                  onClick={() => handleOpenAccessModal(st)}
-                                  className="px-3 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
-                                >
-                                  <ShieldCheck className="w-3.5 h-3.5" />
-                                  <span>{t.btnAccess}</span>
-                                </button>
+                                <h4 className="font-bold text-sm text-white">{st.full_name}</h4>
 
-                                <button
-                                  onClick={() => handleOpenAssignClassesModal(st)}
-                                  className="px-3 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/40 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
-                                >
-                                  <FolderPlus className="w-3.5 h-3.5" />
-                                  <span>{t.btnAddClass}</span>
-                                </button>
+                                {isHalfCard && (
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                                    {t.halfCardBadge}
+                                  </span>
+                                )}
 
-                                <button
-                                  onClick={() => handleOpenStudentReport(st)}
-                                  className="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-1.5 transition cursor-pointer shadow-md shadow-blue-600/30"
-                                >
-                                  <BarChart3 className="w-3.5 h-3.5" />
-                                  <span>{t.btnReport}</span>
-                                </button>
-
-                                <button
-                                  onClick={() => handleCopyStudentLogin(st)}
-                                  className="px-3 py-2 rounded-xl bg-purple-600/20 hover:bg-purple-600 text-purple-300 hover:text-white border border-purple-500/40 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
-                                >
-                                  <Copy className="w-3.5 h-3.5" />
-                                  <span>{t.btnLogin}</span>
-                                </button>
-
-                                <button
-                                  onClick={() => handleUnlockDevice(st.id)}
-                                  className="px-3 py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500 hover:text-slate-900 border border-amber-500/30 text-amber-400 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
-                                >
-                                  <Unlock className="w-3.5 h-3.5" />
-                                  <span>{t.btnUnlock}</span>
-                                </button>
+                                {st.is_free_card ? (
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                                    {t.freeCardBadge}
+                                  </span>
+                                ) : st.is_current_month_paid ? (
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                                    {t.paidBadge} ({currentMonth}) {isAdvanceWindow ? `• ${t.nextMonthOpen}` : ''}
+                                  </span>
+                                ) : hasExt ? (
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-500/15 text-blue-300 border border-blue-500/30">
+                                    {t.extendedUntil} {st.access_until}
+                                  </span>
+                                ) : inGrace ? (
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                                    {t.gracePeriodBadge}
+                                  </span>
+                                ) : (
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-red-500/15 text-red-400 border border-red-500/30">
+                                    {t.paymentDueLocked}
+                                  </span>
+                                )}
+                              </div>
+                              
+                              <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+                                <span className="bg-[#070b14] px-2.5 py-1 rounded-lg border border-slate-700 text-purple-400">
+                                  {t.userLabel}: <strong>{st.index_number}</strong>
+                                </span>
+                                <span className="bg-[#070b14] px-2.5 py-1 rounded-lg border border-slate-700 text-emerald-400 flex items-center gap-1">
+                                  <Key className="w-3 h-3" /> {t.passShortLabel}: <strong>{st.password || st.whatsapp_number || '123456'}</strong>
+                                </span>
+                                <span className="text-slate-400 text-[11px]">
+                                  📱 {st.whatsapp_number}
+                                </span>
                               </div>
                             </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
+
+                            {/* Actions */}
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                onClick={() => handleOpenAccessModal(st)}
+                                className="px-3 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
+                              >
+                                <ShieldCheck className="w-3.5 h-3.5" />
+                                <span>{t.btnAccess}</span>
+                              </button>
+
+                              <button
+                                onClick={() => handleOpenAssignClassesModal(st)}
+                                className="px-3 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/40 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
+                              >
+                                <FolderPlus className="w-3.5 h-3.5" />
+                                <span>{t.btnAddClass}</span>
+                              </button>
+
+                              <button
+                                onClick={() => handleOpenStudentReport(st)}
+                                className="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-1.5 transition cursor-pointer shadow-md shadow-blue-600/30"
+                              >
+                                <BarChart3 className="w-3.5 h-3.5" />
+                                <span>{t.btnReport}</span>
+                              </button>
+
+                              <button
+                                onClick={() => handleCopyStudentLogin(st)}
+                                className="px-3 py-2 rounded-xl bg-purple-600/20 hover:bg-purple-600 text-purple-300 hover:text-white border border-purple-500/40 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
+                              >
+                                <Copy className="w-3.5 h-3.5" />
+                                <span>{t.btnLogin}</span>
+                              </button>
+
+                              <button
+                                onClick={() => handleUnlockDevice(st.id)}
+                                className="px-3 py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500 hover:text-slate-900 border border-amber-500/30 text-amber-400 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
+                              >
+                                <Unlock className="w-3.5 h-3.5" />
+                                <span>{t.btnUnlock}</span>
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 {/* Bank Slips & Payment Approvals Section */}
@@ -3668,7 +4124,7 @@ export default function TeacherMasterDashboard() {
                     </span>
                   </h3>
                   <p className="text-xs text-slate-400">
-                    📱 {selectedStudentForReport.whatsapp_number} • {selectedCourse?.title} • Science Hub - Jaffna
+                    📱 {selectedStudentForReport.whatsapp_number} • {selectedCourse?.title || 'Science Hub'} • Science Hub - Jaffna
                   </p>
                 </div>
               </div>
