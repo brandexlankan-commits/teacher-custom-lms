@@ -844,7 +844,8 @@ export default function TeacherMasterDashboard() {
     pass: string,
     courseNames: string
   ) => {
-    const portalUrl = `${window.location.origin}/student`;
+    const portalUrl =
+      typeof window !== 'undefined' ? window.location.origin : 'https://sciencehubjaffna.com';
     if (lang === 'ta') {
       return (
         `🎓 *Science Hub - Jaffna | மாணவர் கற்றல் தளம் (LMS)*\n\n` +
@@ -950,6 +951,7 @@ export default function TeacherMasterDashboard() {
     localStorage.removeItem('lms_teacher_session');
     setIsAuthenticated(false);
     setSelectedCourse(null);
+    window.location.href = '/';
   };
 
   const fetchCourses = async () => {
@@ -1879,7 +1881,8 @@ export default function TeacherMasterDashboard() {
 
   const handleCopyWhatsAppText = () => {
     if (!activeMeeting || !selectedCourse) return;
-    const portalUrl = `${window.location.origin}/student`;
+    const portalUrl =
+      typeof window !== 'undefined' ? window.location.origin : 'https://sciencehubjaffna.com';
     const msg = lang === 'ta'
       ? `📢 *Science Hub - Jaffna | ${selectedCourse.title} - நேரடி Zoom வகுப்பு*\n\n` +
         `📌 தலைப்பு: ${activeMeeting.topic}\n` +
@@ -2515,7 +2518,7 @@ export default function TeacherMasterDashboard() {
             </select>
           </div>
 
-          <Link href="/student" target="_blank" className="hidden lg:flex px-4 py-2 bg-slate-800 hover:bg-slate-700 text-xs font-semibold rounded-xl text-slate-300 transition items-center gap-2">
+          <Link href="/" target="_blank" className="hidden lg:flex px-4 py-2 bg-slate-800 hover:bg-slate-700 text-xs font-semibold rounded-xl text-slate-300 transition items-center gap-2">
             <span>{t.studentView}</span>
             <ExternalLink className="w-3.5 h-3.5" />
           </Link>

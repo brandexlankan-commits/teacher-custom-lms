@@ -19,15 +19,58 @@ const notoSansTamil = Noto_Sans_Tamil({
 });
 
 export const metadata: Metadata = {
-  title: "Science Hub - Jaffna | Official Online Learning Portal",
+  metadataBase: new URL("https://sciencehubjaffna.com"),
+  title: {
+    default: "Science Hub - Jaffna | Official Online Learning Portal",
+    template: "%s | Science Hub - Jaffna",
+  },
   description:
     "Official Learning Management System of Science Hub - Jaffna (Education changes the world) for Live Zoom Classes, Study Tutes, Past Lesson Recordings, and Timed Online Exams.",
+  keywords: [
+    "Science Hub Jaffna",
+    "Jaffna Tuition",
+    "Online Learning Portal",
+    "Sri Lanka LMS",
+    "Live Zoom Classes",
+    "Science Hub",
+  ],
+  alternates: {
+    canonical: "https://sciencehubjaffna.com",
+  },
+  openGraph: {
+    type: "website",
+    url: "https://sciencehubjaffna.com",
+    siteName: "Science Hub - Jaffna",
+    title: "Science Hub - Jaffna | Official Online Learning Portal",
+    description:
+      "Official Learning Management System of Science Hub - Jaffna (Education changes the world) for Live Zoom Classes, Study Tutes, Past Lesson Recordings, and Timed Online Exams.",
+    images: [
+      {
+        url: "/logo.jpg",
+        width: 800,
+        height: 800,
+        alt: "Science Hub - Jaffna Logo",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary",
+    title: "Science Hub - Jaffna | Official Online Learning Portal",
+    description:
+      "Official Learning Management System of Science Hub - Jaffna for Live Zoom Classes, Study Tutes, Past Lesson Recordings, and Timed Online Exams.",
+    images: ["/logo.jpg"],
+  },
   icons: {
     icon: "/logo.jpg",
+    apple: "/logo.jpg",
   },
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return (
     <html
       lang="en"

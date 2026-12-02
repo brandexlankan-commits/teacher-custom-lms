@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { 
   Video, BookOpen, Clock, 
@@ -12,6 +12,65 @@ import {
 } from 'lucide-react';
 
 type Lang = 'en' | 'ta';
+
+interface StudentInfo {
+  id: string;
+  name: string;
+  indexNo: string;
+  phone: string;
+}
+
+interface Course {
+  id: string;
+  title: string;
+  grade?: string;
+  class_type?: string;
+  monthly_fee?: number;
+  zoom_link?: string;
+}
+
+interface Enrollment {
+  id: string;
+  student_id: string;
+  course_id: string;
+  payment_type?: string;
+  is_free_card?: boolean;
+  access_until?: string;
+  courses: Course;
+}
+
+interface BankSlip {
+  id: string;
+  student_id: string;
+  course_id: string;
+  billing_month: string;
+  slip_url: string;
+  status: 'Pending' | 'Approved' | 'Rejected';
+  submitted_at?: string;
+}
+
+interface Quiz {
+  id: string;
+  course_id: string;
+  title: string;
+  assessment_type?: 'Online Exam' | 'Quiz' | string;
+  timer_mode?: 'whole_exam' | 'per_question' | string;
+  duration_minutes?: number;
+  per_question_seconds?: number;
+  total_marks?: number;
+  enable_watermark?: boolean;
+}
+
+interface QuizQuestion {
+  id: string;
+  quiz_id: string;
+  question_text: string;
+  question_type?: 'mcq' | 'free_answer' | string;
+  options?: string[];
+  correct_option?: number;
+  sample_answer?: string;
+  marks?: number;
+}
 
 declare global {
   interface Window {
@@ -418,10 +477,10 @@ export default function StudentPortal() {
   const [dateInfo, setDateInfo] = useState({ todayStr: '', currentMonth: '', dayOfMonth: 1, nextMonth: '' });
   const { todayStr, currentMonth, dayOfMonth, nextMonth } = dateInfo;
 
-  const [studentInfo, setStudentInfo] = useState<any | null>(null);
-  const [allEnrollments, setAllEnrollments] = useState<any[]>([]);
-  const [currentCourse, setCurrentCourse] = useState<any | null>(null);
-  const [enrollmentInfo, setEnrollmentInfo] = useState<any | null>(null);
+  const [studentInfo, setStudentInfo] = useState<StudentInfo | null>(null);
+  const [allEnrollments, setAllEnrollments] = useState<Enrollment[]>([]);
+  const [currentCourse, setCurrentCourse] = useState<Course | null>(null);
+  const [enrollmentInfo, setEnrollmentInfo] = useState<Enrollment | null>(null);
   const [loading, setLoading] = useState(true);
   const [isSwitchingCourse, setIsSwitchingCourse] = useState(false);
 
@@ -434,11 +493,11 @@ export default function StudentPortal() {
   // Course Dynamic Data
   const [activeMeeting, setActiveMeeting] = useState<any | null>(null);
   const [materials, setMaterials] = useState<any[]>([]);
-  const [quizzes, setQuizzes] = useState<any[]>([]);
+  const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [mySubmissionsMap, setMySubmissionsMap] = useState<Record<string, any>>({});
   const [recordings, setRecordings] = useState<any[]>([]);
-  const [activeQuiz, setActiveQuiz] = useState<any | null>(null);
-  const [questions, setQuestions] = useState<any[]>([]);
+  const [activeQuiz, setActiveQuiz] = useState<Quiz | null>(null);
+  const [questions, setQuestions] = useState<QuizQuestion[]>([]);
   const [activeVideoId, setActiveVideoId] = useState<string | null>(null);
   const [activeVideoTitle, setActiveVideoTitle] = useState<string>('');
 
@@ -463,7 +522,7 @@ export default function StudentPortal() {
 
   // Monthly Bank Slip File Upload States
   const [selectedBillingMonth, setSelectedBillingMonth] = useState<string>('');
-  const [studentSlips, setStudentSlips] = useState<any[]>([]);
+  const [studentSlips, setStudentSlips] = useState<BankSlip[]>([]);
   const [slipFile, setSlipFile] = useState<File | null>(null);
   const [isUploadingSlip, setIsUploadingSlip] = useState(false);
 
@@ -475,10 +534,30 @@ export default function StudentPortal() {
   const [quizSubmitted, setQuizSubmitted] = useState(false);
   const [score, setScore] = useState(0);
 
-  // Anti-Cheat States
+  // Anti-Cheat & Stale Closure Refs
   const [tabStrikes, setTabStrikes] = useState<number>(0);
   const [cheatAlertMsg, setCheatAlertMsg] = useState<string | null>(null);
   const isSubmittingRef = useRef(false);
+  const selectedAnswersRef = useRef<Record<string, any>>({});
+  const questionsRef = useRef<QuizQuestion[]>([]);
+  const tabStrikesRef = useRef<number>(0);
+  const activeQuizRef = useRef<Quiz | null>(null);
+
+  useEffect(() => {
+    selectedAnswersRef.current = selectedAnswers;
+  }, [selectedAnswers]);
+
+  useEffect(() => {
+    questionsRef.current = questions;
+  }, [questions]);
+
+  useEffect(() => {
+    tabStrikesRef.current = tabStrikes;
+  }, [tabStrikes]);
+
+  useEffect(() => {
+    activeQuizRef.current = activeQuiz;
+  }, [activeQuiz]);
 
   // Card Type & Fee Calculation based on enrollments.payment_type ('full' | 'half' | 'free') & enrollments.is_free_card
   const payTypeRaw = String(enrollmentInfo?.payment_type || 'full').toLowerCase();
@@ -500,6 +579,175 @@ export default function StudentPortal() {
   const isNextMonthApproved = nextMonthSlip?.status === 'Approved';
 
   const isUnlocked = isFreeCard || hasValidExtension || isWithinGracePeriod || isCurrentMonthApproved;
+
+  const handleLogout = useCallback(() => {
+    localStorage.removeItem('lms_student_session');
+    localStorage.removeItem('lms_selected_course_id');
+    setStudentInfo(null);
+    setAllEnrollments([]);
+    setCurrentCourse(null);
+    setEnrollmentInfo(null);
+    setActiveQuiz(null);
+    setActiveVideoId(null);
+  }, []);
+
+  // Load course-specific materials, Zoom links, quizzes, recordings, slips & attendance
+  const loadCourseResources = useCallback(async (studentId: string, enrollmentRecord: Enrollment) => {
+    const course = enrollmentRecord.courses;
+    setCurrentCourse(course);
+    setEnrollmentInfo(enrollmentRecord);
+    localStorage.setItem('lms_selected_course_id', String(course.id));
+
+    // Reset course-specific states immediately to prevent stale UI flicker
+    setActiveMeeting(null);
+    setMaterials([]);
+    setQuizzes([]);
+    setRecordings([]);
+    setStudentSlips([]);
+    setActiveAttendanceId(null);
+    setVerifiedStayMinutes(0);
+    setAttendanceStatus(null);
+    setSlipFile(null);
+
+    const { data: mtg } = await supabase
+      .from('zoom_meetings')
+      .select('*')
+      .eq('course_id', course.id)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    setActiveMeeting(mtg);
+    setMinRequiredMinutes(mtg?.min_attendance_minutes || 30);
+
+    const [matRes, qzRes, recRes, slpRes, subsRes] = await Promise.all([
+      supabase.from('materials').select('*').eq('course_id', course.id).order('created_at', { ascending: false }),
+      supabase.from('quizzes').select('*').eq('course_id', course.id).order('created_at', { ascending: false }),
+      supabase.from('recordings').select('*').eq('course_id', course.id).order('uploaded_at', { ascending: false }),
+      supabase
+        .from('slips')
+        .select('*')
+        .eq('student_id', studentId)
+        .eq('course_id', course.id)
+        .order('submitted_at', { ascending: false }),
+      supabase
+        .from('quiz_submissions')
+        .select('*')
+        .eq('student_id', studentId)
+        .order('submitted_at', { ascending: false })
+    ]);
+
+    setMaterials(matRes.data || []);
+    setQuizzes((qzRes.data as Quiz[]) || []);
+    setRecordings(recRes.data || []);
+    setStudentSlips((slpRes.data as BankSlip[]) || []);
+
+    if (subsRes.data) {
+      const subMap: Record<string, any> = {};
+      subsRes.data.forEach((s: any) => {
+        if (!subMap[s.quiz_id]) subMap[s.quiz_id] = s;
+      });
+      setMySubmissionsMap(subMap);
+    }
+
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const { data: todayAtt } = await supabase
+      .from('attendance')
+      .select('*')
+      .eq('student_id', studentId)
+      .eq('course_id', course.id)
+      .gte('marked_at', todayStart.toISOString())
+      .order('marked_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (todayAtt) {
+      setActiveAttendanceId(todayAtt.id);
+      setVerifiedStayMinutes(todayAtt.verified_minutes || 0);
+      setAttendanceStatus(todayAtt.status);
+    }
+  }, []);
+
+  const verifyAndLoadStudent = useCallback(async (studentId: string) => {
+    setLoading(true);
+    const { data: stu } = await supabase.from('students').select('*').eq('id', studentId).maybeSingle();
+    if (!stu) {
+      handleLogout();
+      setLoading(false);
+      return;
+    }
+
+    const currentDeviceId = generateHardwareFingerprint();
+    if (!stu.device_id) {
+      await supabase.from('students').update({ device_id: currentDeviceId }).eq('id', stu.id);
+    } else if (stu.device_id !== currentDeviceId) {
+      handleLogout();
+      const savedLang = (localStorage.getItem('lms_student_lang') as Lang) || 'en';
+      setLoginError(STUDENT_UI_TEXT[savedLang].deviceLockedError);
+      setLoading(false);
+      return;
+    }
+
+    setStudentInfo({
+      id: stu.id,
+      name: stu.full_name,
+      indexNo: stu.index_number,
+      phone: stu.whatsapp_number
+    });
+
+    // Fetch enrollments & courses directly and deduplicate by course_id
+    const { data: rawEnrollments, error: enrErr } = await supabase
+      .from('enrollments')
+      .select('*')
+      .eq('student_id', stu.id);
+
+    if (enrErr) {
+      console.error('Student enrollments fetch error:', enrErr.message);
+    }
+
+    let validEnrollments: Enrollment[] = [];
+    if (rawEnrollments && rawEnrollments.length > 0) {
+      const uniqueByCourseId = new Map<string, any>();
+      rawEnrollments.forEach((e: any) => {
+        if (e.course_id && !uniqueByCourseId.has(String(e.course_id))) {
+          uniqueByCourseId.set(String(e.course_id), e);
+        }
+      });
+
+      const dedupedRaw = Array.from(uniqueByCourseId.values());
+      const courseIds = dedupedRaw.map((e: any) => e.course_id);
+
+      const { data: courseRows } = await supabase
+        .from('courses')
+        .select('*')
+        .in('id', courseIds);
+
+      const courseMap = new Map((courseRows || []).map((c: any) => [String(c.id), c as Course]));
+
+      validEnrollments = dedupedRaw
+        .map((e: any) => {
+          const matchedCourse = courseMap.get(String(e.course_id));
+          if (!matchedCourse) return null;
+          return {
+            ...e,
+            courses: matchedCourse
+          } as Enrollment;
+        })
+        .filter((item): item is Enrollment => item !== null);
+    }
+
+    setAllEnrollments(validEnrollments);
+
+    if (validEnrollments.length > 0) {
+      const savedCourseId = localStorage.getItem('lms_selected_course_id');
+      const initialEnrollment =
+        validEnrollments.find((e) => String(e.courses.id) === savedCourseId) || validEnrollments[0];
+
+      await loadCourseResources(stu.id, initialEnrollment);
+    }
+
+    setLoading(false);
+  }, [handleLogout, loadCourseResources]);
 
   useEffect(() => {
     const savedLang = localStorage.getItem('lms_student_lang');
@@ -523,7 +771,7 @@ export default function StudentPortal() {
     } else {
       setLoading(false);
     }
-  }, []);
+  }, [verifyAndLoadStudent]);
 
   const handleLanguageChange = (newLang: Lang) => {
     setLang(newLang);
@@ -732,90 +980,9 @@ export default function StudentPortal() {
     }
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem('lms_student_session');
-    localStorage.removeItem('lms_selected_course_id');
-    setStudentInfo(null);
-    setAllEnrollments([]);
-    setCurrentCourse(null);
-    setEnrollmentInfo(null);
-  };
-
-  // Load course-specific materials, Zoom links, quizzes, recordings, slips & attendance
-  const loadCourseResources = async (studentId: string, enrollmentRecord: any) => {
-    const course = enrollmentRecord.courses as any;
-    setCurrentCourse(course);
-    setEnrollmentInfo(enrollmentRecord);
-    localStorage.setItem('lms_selected_course_id', String(course.id));
-
-    // Reset course-specific states before loading new class data
-    setActiveAttendanceId(null);
-    setVerifiedStayMinutes(0);
-    setAttendanceStatus(null);
-    setSlipFile(null);
-
-    const { data: mtg } = await supabase
-      .from('zoom_meetings')
-      .select('*')
-      .eq('course_id', course.id)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    setActiveMeeting(mtg);
-    setMinRequiredMinutes(mtg?.min_attendance_minutes || 30);
-
-    const [matRes, qzRes, recRes, slpRes, subsRes] = await Promise.all([
-      supabase.from('materials').select('*').eq('course_id', course.id).order('created_at', { ascending: false }),
-      supabase.from('quizzes').select('*').eq('course_id', course.id).order('created_at', { ascending: false }),
-      supabase.from('recordings').select('*').eq('course_id', course.id).order('uploaded_at', { ascending: false }),
-      supabase
-        .from('slips')
-        .select('*')
-        .eq('student_id', studentId)
-        .eq('course_id', course.id)
-        .order('submitted_at', { ascending: false }),
-      supabase
-        .from('quiz_submissions')
-        .select('*')
-        .eq('student_id', studentId)
-        .order('submitted_at', { ascending: false })
-    ]);
-
-    setMaterials(matRes.data || []);
-    setQuizzes(qzRes.data || []);
-    setRecordings(recRes.data || []);
-    setStudentSlips(slpRes.data || []);
-
-    if (subsRes.data) {
-      const subMap: Record<string, any> = {};
-      subsRes.data.forEach((s: any) => {
-        if (!subMap[s.quiz_id]) subMap[s.quiz_id] = s;
-      });
-      setMySubmissionsMap(subMap);
-    }
-
-    const todayStart = new Date();
-    todayStart.setHours(0, 0, 0, 0);
-    const { data: todayAtt } = await supabase
-      .from('attendance')
-      .select('*')
-      .eq('student_id', studentId)
-      .eq('course_id', course.id)
-      .gte('marked_at', todayStart.toISOString())
-      .order('marked_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (todayAtt) {
-      setActiveAttendanceId(todayAtt.id);
-      setVerifiedStayMinutes(todayAtt.verified_minutes || 0);
-      setAttendanceStatus(todayAtt.status);
-    }
-  };
-
   const handleSelectCourseById = async (selectedCourseId: string) => {
     if (!studentInfo || String(selectedCourseId) === String(currentCourse?.id)) return;
-    const matchedEnr = allEnrollments.find((e: any) => String(e.courses?.id) === String(selectedCourseId));
+    const matchedEnr = allEnrollments.find((e) => String(e.courses?.id) === String(selectedCourseId));
     if (!matchedEnr) return;
 
     setIsSwitchingCourse(true);
@@ -824,87 +991,6 @@ export default function StudentPortal() {
     } finally {
       setIsSwitchingCourse(false);
     }
-  };
-
-  const verifyAndLoadStudent = async (studentId: string) => {
-    setLoading(true);
-    const { data: stu } = await supabase.from('students').select('*').eq('id', studentId).maybeSingle();
-    if (!stu) {
-      handleLogout();
-      setLoading(false);
-      return;
-    }
-
-    const currentDeviceId = generateHardwareFingerprint();
-    if (!stu.device_id) {
-      await supabase.from('students').update({ device_id: currentDeviceId }).eq('id', stu.id);
-    } else if (stu.device_id !== currentDeviceId) {
-      handleLogout();
-      const savedLang = (localStorage.getItem('lms_student_lang') as Lang) || 'en';
-      setLoginError(STUDENT_UI_TEXT[savedLang].deviceLockedError);
-      setLoading(false);
-      return;
-    }
-
-    setStudentInfo({
-      id: stu.id,
-      name: stu.full_name,
-      indexNo: stu.index_number,
-      phone: stu.whatsapp_number
-    });
-
-    // Fetch enrollments & courses directly and deduplicate by course_id
-    const { data: rawEnrollments, error: enrErr } = await supabase
-      .from('enrollments')
-      .select('*')
-      .eq('student_id', stu.id);
-
-    if (enrErr) {
-      console.error('Student enrollments fetch error:', enrErr.message);
-    }
-
-    let validEnrollments: any[] = [];
-    if (rawEnrollments && rawEnrollments.length > 0) {
-      const uniqueByCourseId = new Map<string, any>();
-      rawEnrollments.forEach((e: any) => {
-        if (e.course_id && !uniqueByCourseId.has(String(e.course_id))) {
-          uniqueByCourseId.set(String(e.course_id), e);
-        }
-      });
-
-      const dedupedRaw = Array.from(uniqueByCourseId.values());
-      const courseIds = dedupedRaw.map((e: any) => e.course_id);
-
-      const { data: courseRows } = await supabase
-        .from('courses')
-        .select('*')
-        .in('id', courseIds);
-
-      const courseMap = new Map((courseRows || []).map((c: any) => [String(c.id), c]));
-
-      validEnrollments = dedupedRaw
-        .map((e: any) => {
-          const matchedCourse = courseMap.get(String(e.course_id));
-          if (!matchedCourse) return null;
-          return {
-            ...e,
-            courses: matchedCourse
-          };
-        })
-        .filter(Boolean);
-    }
-
-    setAllEnrollments(validEnrollments);
-
-    if (validEnrollments.length > 0) {
-      const savedCourseId = localStorage.getItem('lms_selected_course_id');
-      const initialEnrollment =
-        validEnrollments.find((e: any) => String(e.courses.id) === savedCourseId) || validEnrollments[0];
-
-      await loadCourseResources(stu.id, initialEnrollment);
-    }
-
-    setLoading(false);
   };
 
   // Periodic Attendance Verification Heartbeat
@@ -1021,7 +1107,7 @@ export default function StudentPortal() {
       }
 
       if (insertedSlip) {
-        setStudentSlips((prev) => [insertedSlip, ...prev]);
+        setStudentSlips((prev) => [insertedSlip as BankSlip, ...prev]);
       }
       setSlipFile(null);
       alert(t.slipUploadedAlert(formatMonthLabel(targetMonth, lang)));
@@ -1032,7 +1118,65 @@ export default function StudentPortal() {
     }
   };
 
-  const handleStartQuiz = async (quiz: any) => {
+  // Fresh Ref-backed Quiz Submission to prevent stale closure bugs during timers
+  const handleSubmitQuiz = useCallback(async (overrideTabStrikes?: number) => {
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
+
+    const currentQuestions = questionsRef.current;
+    const currentAnswers = selectedAnswersRef.current;
+    const currentQuiz = activeQuizRef.current;
+    const finalStrikes = typeof overrideTabStrikes === 'number' ? overrideTabStrikes : tabStrikesRef.current;
+
+    let earnedMarks = 0;
+    currentQuestions.forEach((q) => {
+      const ans = currentAnswers[q.id];
+      if (q.question_type === 'free_answer') {
+        if (
+          q.sample_answer &&
+          typeof ans === 'string' &&
+          ans.trim().toLowerCase() === q.sample_answer.trim().toLowerCase()
+        ) {
+          earnedMarks += q.marks || 10;
+        }
+      } else {
+        if (ans === q.correct_option) {
+          earnedMarks += q.marks || 10;
+        }
+      }
+    });
+
+    setScore(earnedMarks);
+    setQuizSubmitted(true);
+
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    }
+
+    if (currentQuiz && studentInfo) {
+      const { data: insertedSub } = await supabase
+        .from('quiz_submissions')
+        .insert([{
+          quiz_id: currentQuiz.id,
+          student_id: studentInfo.id,
+          score: earnedMarks,
+          total_questions: currentQuestions.length,
+          answers: currentAnswers,
+          tab_switches: finalStrikes
+        }])
+        .select()
+        .single();
+
+      if (insertedSub) {
+        setMySubmissionsMap((prev) => ({
+          ...prev,
+          [currentQuiz.id]: insertedSub
+        }));
+      }
+    }
+  }, [studentInfo]);
+
+  const handleStartQuiz = async (quiz: Quiz) => {
     if (!isUnlocked) {
       alert(t.examLockedAlert(formatMonthLabel(currentMonth, lang)));
       return;
@@ -1045,12 +1189,17 @@ export default function StudentPortal() {
 
     const { data: qData } = await supabase.from('quiz_questions').select('*').eq('quiz_id', quiz.id).order('id', { ascending: true });
     if (qData && qData.length > 0) {
-      let preparedQuestions = [...qData];
+      let preparedQuestions = [...(qData as QuizQuestion[])];
       if (quiz.assessment_type === 'Online Exam') {
         preparedQuestions = preparedQuestions.sort(() => Math.random() - 0.5);
       }
 
       isSubmittingRef.current = false;
+      selectedAnswersRef.current = {};
+      questionsRef.current = preparedQuestions;
+      tabStrikesRef.current = 0;
+      activeQuizRef.current = quiz;
+
       setQuestions(preparedQuestions);
       setActiveQuiz(quiz);
       setCurrentQuestionIdx(0);
@@ -1080,12 +1229,12 @@ export default function StudentPortal() {
         setQuestionTimeLeft((prev) => {
           if (prev <= 1) {
             setCurrentQuestionIdx((currIdx) => {
-              if (currIdx + 1 < questions.length) {
+              if (currIdx + 1 < questionsRef.current.length) {
                 setQuestionTimeLeft(activeQuiz.per_question_seconds || 60);
                 return currIdx + 1;
               } else {
                 clearInterval(timer);
-                handleSubmitQuiz(tabStrikes);
+                handleSubmitQuiz();
                 return currIdx;
               }
             });
@@ -1097,7 +1246,7 @@ export default function StudentPortal() {
         setTimeLeft((prev) => {
           if (prev <= 1) {
             clearInterval(timer);
-            handleSubmitQuiz(tabStrikes);
+            handleSubmitQuiz();
             return 0;
           }
           return prev - 1;
@@ -1106,7 +1255,7 @@ export default function StudentPortal() {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [activeQuiz, quizSubmitted, questions.length, tabStrikes]);
+  }, [activeQuiz, quizSubmitted, handleSubmitQuiz]);
 
   useEffect(() => {
     if (!activeQuiz || quizSubmitted) return;
@@ -1115,6 +1264,7 @@ export default function StudentPortal() {
       if (document.hidden) {
         setTabStrikes((prev) => {
           const nextStrike = prev + 1;
+          tabStrikesRef.current = nextStrike;
           if (nextStrike >= 3) {
             setCheatAlertMsg(t.cheatStrikeMax);
             handleSubmitQuiz(nextStrike);
@@ -1143,7 +1293,7 @@ export default function StudentPortal() {
       document.removeEventListener('paste', preventCheatingAction);
       document.removeEventListener('contextmenu', preventCheatingAction);
     };
-  }, [activeQuiz, quizSubmitted, lang]);
+  }, [activeQuiz, quizSubmitted, t, handleSubmitQuiz]);
 
   const handleNextPerQuestion = () => {
     if (!activeQuiz) return;
@@ -1151,59 +1301,7 @@ export default function StudentPortal() {
       setCurrentQuestionIdx((prev) => prev + 1);
       setQuestionTimeLeft(activeQuiz.per_question_seconds || 60);
     } else {
-      handleSubmitQuiz(tabStrikes);
-    }
-  };
-
-  const handleSubmitQuiz = async (finalTabStrikes = tabStrikes) => {
-    if (isSubmittingRef.current || quizSubmitted) return;
-    isSubmittingRef.current = true;
-
-    let earnedMarks = 0;
-    questions.forEach((q) => {
-      const ans = selectedAnswers[q.id];
-      if (q.question_type === 'free_answer') {
-        if (
-          q.sample_answer &&
-          typeof ans === 'string' &&
-          ans.trim().toLowerCase() === q.sample_answer.trim().toLowerCase()
-        ) {
-          earnedMarks += q.marks || 10;
-        }
-      } else {
-        if (ans === q.correct_option) {
-          earnedMarks += q.marks || 10;
-        }
-      }
-    });
-
-    setScore(earnedMarks);
-    setQuizSubmitted(true);
-
-    if (document.fullscreenElement) {
-      document.exitFullscreen().catch(() => {});
-    }
-
-    if (activeQuiz && studentInfo) {
-      const { data: insertedSub } = await supabase
-        .from('quiz_submissions')
-        .insert([{
-          quiz_id: activeQuiz.id,
-          student_id: studentInfo.id,
-          score: earnedMarks,
-          total_questions: questions.length,
-          answers: selectedAnswers,
-          tab_switches: finalTabStrikes
-        }])
-        .select()
-        .single();
-
-      if (insertedSub) {
-        setMySubmissionsMap((prev) => ({
-          ...prev,
-          [activeQuiz.id]: insertedSub
-        }));
-      }
+      handleSubmitQuiz();
     }
   };
 
@@ -1418,7 +1516,7 @@ export default function StudentPortal() {
           </div>
         ) : (
           <>
-            {/* FLEXIBLE MONTHLY PAYMENT STATUS & REMINDER BANNER (25th Advance Reminder -> 5th Grace -> 6th Lock) */}
+            {/* FLEXIBLE MONTHLY PAYMENT STATUS & REMINDER BANNER */}
             <div className={`p-1 rounded-2xl border bg-gradient-to-r ${
               !isUnlocked
                 ? 'from-red-900/40 to-rose-900/20 border-red-500/30'
@@ -1492,7 +1590,7 @@ export default function StudentPortal() {
                     <div className="text-xs text-blue-300 bg-blue-500/10 px-3 py-2 rounded-lg border border-blue-500/20 inline-flex items-center gap-1.5">
                       <Clock className="w-4 h-4 flex-shrink-0 text-blue-400" />
                       <span>
-                        {t.tempExtensionPrefix} <strong>{enrollmentInfo.access_until}</strong>{t.tempExtensionMid} {formatMonthLabel(currentMonth, lang)} {t.tempExtensionSuffix}
+                        {t.tempExtensionPrefix} <strong>{enrollmentInfo?.access_until}</strong>{t.tempExtensionMid} {formatMonthLabel(currentMonth, lang)} {t.tempExtensionSuffix}
                       </span>
                     </div>
                   ) : currentMonthSlip?.status === 'Pending' ? (
@@ -1526,7 +1624,7 @@ export default function StudentPortal() {
                   )}
                 </div>
 
-                {/* Month Selector + Bank Slip Upload Form (Hidden for Free Card holders) */}
+                {/* Month Selector + Bank Slip Upload Form */}
                 {!isFreeCard && (
                   <form onSubmit={handleUploadSlip} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto">
                     <select
@@ -1991,7 +2089,12 @@ export default function StudentPortal() {
 
               {quizSubmitted && (
                 <button
-                  onClick={() => setActiveQuiz(null)}
+                  onClick={() => {
+                    if (document.fullscreenElement) {
+                      document.exitFullscreen().catch(() => {});
+                    }
+                    setActiveQuiz(null);
+                  }}
                   className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold cursor-pointer"
                 >
                   {t.closeBtn}
@@ -2174,7 +2277,7 @@ export default function StudentPortal() {
                   {!quizSubmitted && (
                     <button
                       type="button"
-                      onClick={() => handleSubmitQuiz(tabStrikes)}
+                      onClick={() => handleSubmitQuiz()}
                       className="w-full py-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-sm transition shadow-lg shadow-purple-600/30 cursor-pointer"
                     >
                       {t.submitAnswersBtn}
