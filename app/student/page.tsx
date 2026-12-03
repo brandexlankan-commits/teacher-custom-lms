@@ -157,10 +157,11 @@ const STUDENT_UI_TEXT = {
       `Bank slip for ${monthLabel} uploaded successfully! Waiting for teacher approval.`,
 
     // Live Zoom Class
+    liveZoomClassesHeader: 'Scheduled Live Zoom Classes',
     scheduledDurationPrefix: 'Scheduled Duration:',
     minsUnit: 'mins',
     minStayRequiredPrefix: 'Minimum stay required for Present mark:',
-    zoomReadyHint: 'Once the Zoom session is ready, click Join Class to connect with your personal verified entry.',
+    zoomReadyHint: 'No live Zoom sessions scheduled for this class right now. Check back later.',
     personalZoomLockPrefix: 'Personal Single-User Zoom Access • Display Name Locked to',
     lockedPaymentRequired: 'Locked • Monthly Payment Required',
     generatingPersonalEntry: 'Generating Personal Entry...',
@@ -301,10 +302,11 @@ const STUDENT_UI_TEXT = {
       `${monthLabel} மாதத்திற்கான வங்கிப் பற்றுச்சீட்டு வெற்றிகரமாகப் பதிவேற்றப்பட்டது! ஆசிரியரின் அனுமதிக்காகக் காத்திருக்கிறது.`,
 
     // Live Zoom Class
+    liveZoomClassesHeader: 'திட்டமிடப்பட்ட நேரடி Zoom வகுப்புகள்',
     scheduledDurationPrefix: 'திட்டமிடப்பட்ட நேரம்:',
     minsUnit: 'நிமிடங்கள்',
     minStayRequiredPrefix: 'வருகை (Present) பதிவு செய்யத் தேவையான குறைந்தபட்ச நேரம்:',
-    zoomReadyHint: 'Zoom வகுப்பு தயாரானதும், உங்கள் தனிப்பட்ட உறுதிப்படுத்தப்பட்ட நுழைவு மூலம் இணைய "நேரடி வகுப்பில் இணை" என்பதைக் கிளிக் செய்யவும்.',
+    zoomReadyHint: 'இந்த வகுப்பிற்கு இப்போது திட்டமிடப்பட்ட Zoom வகுப்புகள் எதுவும் இல்லை. பின்னர் சரிபார்க்கவும்.',
     personalZoomLockPrefix: 'தனிப்பட்ட ஒரு-பயனர் Zoom அணுகல் • காட்சிப் பெயர் இவ்வாறு பூட்டப்பட்டுள்ளது:',
     lockedPaymentRequired: 'பூட்டப்பட்டுள்ளது • மாதாந்தக் கட்டணம் தேவை',
     generatingPersonalEntry: 'தனிப்பட்ட நுழைவு உருவாக்கப்படுகிறது...',
@@ -490,8 +492,8 @@ export default function StudentPortal() {
   const [loginError, setLoginError] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
-  // Course Dynamic Data
-  const [activeMeeting, setActiveMeeting] = useState<any | null>(null);
+  // Course Dynamic Data (Multiple Scheduled Zoom Meetings Supported)
+  const [activeMeetings, setActiveMeetings] = useState<any[]>([]);
   const [materials, setMaterials] = useState<any[]>([]);
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [mySubmissionsMap, setMySubmissionsMap] = useState<Record<string, any>>({});
@@ -514,7 +516,7 @@ export default function StudentPortal() {
   const [watermarkPos, setWatermarkPos] = useState({ top: '18%', left: '14%' });
 
   // Secure Zoom Join & Verified Attendance States
-  const [isJoiningZoom, setIsJoiningZoom] = useState(false);
+  const [joiningMeetingId, setJoiningMeetingId] = useState<string | null>(null);
   const [activeAttendanceId, setActiveAttendanceId] = useState<string | null>(null);
   const [verifiedStayMinutes, setVerifiedStayMinutes] = useState<number>(0);
   const [minRequiredMinutes, setMinRequiredMinutes] = useState<number>(30);
@@ -599,7 +601,7 @@ export default function StudentPortal() {
     localStorage.setItem('lms_selected_course_id', String(course.id));
 
     // Reset course-specific states immediately to prevent stale UI flicker
-    setActiveMeeting(null);
+    setActiveMeetings([]);
     setMaterials([]);
     setQuizzes([]);
     setRecordings([]);
@@ -609,15 +611,17 @@ export default function StudentPortal() {
     setAttendanceStatus(null);
     setSlipFile(null);
 
-    const { data: mtg } = await supabase
+    // Fetch ALL scheduled Zoom meetings for this class (ordered chronologically)
+    const { data: mtgs } = await supabase
       .from('zoom_meetings')
       .select('*')
       .eq('course_id', course.id)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    setActiveMeeting(mtg);
-    setMinRequiredMinutes(mtg?.min_attendance_minutes || 30);
+      .order('scheduled_start', { ascending: true, nullsFirst: false })
+      .order('created_at', { ascending: false });
+
+    const meetingsList = mtgs || [];
+    setActiveMeetings(meetingsList);
+    setMinRequiredMinutes(meetingsList[0]?.min_attendance_minutes || 30);
 
     const [matRes, qzRes, recRes, slpRes, subsRes] = await Promise.all([
       supabase.from('materials').select('*').eq('course_id', course.id).order('created_at', { ascending: false }),
@@ -1023,14 +1027,15 @@ export default function StudentPortal() {
     return () => clearInterval(interval);
   }, [activeAttendanceId, studentInfo, currentCourse, attendanceStatus]);
 
-  const handleJoinClass = async () => {
+  const handleJoinClass = async (meetingItem?: any) => {
     if (!isUnlocked) {
       alert(t.joinLockedAlert(formatMonthLabel(currentMonth, lang)));
       return;
     }
 
     if (!studentInfo || !currentCourse) return;
-    setIsJoiningZoom(true);
+    const targetKey = meetingItem?.id || 'default';
+    setJoiningMeetingId(targetKey);
 
     try {
       const currentDeviceId = generateHardwareFingerprint();
@@ -1041,6 +1046,8 @@ export default function StudentPortal() {
         body: JSON.stringify({
           studentId: studentInfo.id,
           courseId: currentCourse.id,
+          meetingId: meetingItem?.meeting_id || undefined,
+          meetingRowId: meetingItem?.id || undefined,
           deviceFingerprint: currentDeviceId
         })
       });
@@ -1048,20 +1055,20 @@ export default function StudentPortal() {
       const data = await res.json();
       if (!res.ok) {
         alert(data.error || 'Unable to join live class.');
-        setIsJoiningZoom(false);
+        setJoiningMeetingId(null);
         return;
       }
 
       setActiveAttendanceId(data.attendanceId);
       setVerifiedStayMinutes(data.verifiedMinutes || 0);
-      setMinRequiredMinutes(data.minRequiredMinutes || 30);
+      setMinRequiredMinutes(data.minRequiredMinutes || meetingItem?.min_attendance_minutes || 30);
       setAttendanceStatus(data.status || 'Joined (Verifying)');
 
       window.open(data.joinUrl, '_blank');
     } catch (err: any) {
       alert('Zoom Join Error: ' + err.message);
     } finally {
-      setIsJoiningZoom(false);
+      setJoiningMeetingId(null);
     }
   };
 
@@ -1669,85 +1676,28 @@ export default function StudentPortal() {
               </div>
             </div>
 
-            {/* LIVE ZOOM CLASS SECTION */}
-            <div className="bg-[#0c1322] border border-slate-800/80 p-6 rounded-3xl space-y-4 shadow-xl">
-              <div className="flex items-start justify-between gap-4">
-                <div className="space-y-1.5">
+            {/* LIVE ZOOM CLASSES SECTION (ALL SCHEDULED SESSIONS FOR THIS CLASS) */}
+            <div className="bg-[#0c1322] border border-slate-800/80 p-6 rounded-3xl space-y-5 shadow-xl">
+              <div className="flex items-center justify-between gap-4">
+                <div className="space-y-1">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-blue-400">
                     {currentCourse.grade} • {currentCourse.class_type}
                   </span>
-                  <h2 className="text-lg font-bold text-white">
-                    {activeMeeting ? activeMeeting.topic : currentCourse.title}
+                  <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                    <span>{t.liveZoomClassesHeader}</span>
+                    {activeMeetings.length > 0 && (
+                      <span className="text-xs font-mono px-2.5 py-0.5 rounded-full bg-blue-500/15 text-blue-300 border border-blue-500/30">
+                        {activeMeetings.length}
+                      </span>
+                    )}
                   </h2>
-
-                  {/* Scheduled Date, Time & Live Status Badge */}
-                  {activeMeeting?.scheduled_start && (() => {
-                    const startMs = new Date(activeMeeting.scheduled_start).getTime();
-                    const endMs = startMs + (activeMeeting.duration_minutes || 120) * 60000;
-                    const nowMs = Date.now();
-                    const diffMins = Math.round((startMs - nowMs) / 60000);
-
-                    const formattedDate = new Date(activeMeeting.scheduled_start).toLocaleDateString(
-                      lang === 'ta' ? 'ta-LK' : 'en-US',
-                      { timeZone: 'Asia/Colombo', weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }
-                    );
-                    const formattedTime = new Date(activeMeeting.scheduled_start).toLocaleTimeString('en-US', {
-                      timeZone: 'Asia/Colombo',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                      hour12: true
-                    });
-
-                    let statusBadge = null;
-                    if (nowMs >= startMs && nowMs <= endMs) {
-                      statusBadge = (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-500/20 border border-red-500/40 text-red-300 text-[10px] font-bold animate-pulse">
-                          <span className="w-1.5 h-1.5 rounded-full bg-red-400"></span>
-                          {lang === 'ta' ? 'நேரலை வகுப்பு நடைபெறுகிறது' : 'LIVE NOW'}
-                        </span>
-                      );
-                    } else if (diffMins > 0 && diffMins <= 1440) {
-                      const hrs = Math.floor(diffMins / 60);
-                      const mins = diffMins % 60;
-                      const timeStr = hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`;
-                      statusBadge = (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-bold">
-                          {lang === 'ta' ? `இன்னும் ${timeStr} இல் ஆரம்பம்` : `Starts in ${timeStr}`}
-                        </span>
-                      );
-                    }
-
-                    return (
-                      <div className="flex flex-wrap items-center gap-2 pt-1">
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-blue-500/10 border border-blue-500/25 text-blue-300 text-xs font-bold">
-                          <Calendar className="w-3.5 h-3.5 text-blue-400" />
-                          <span>{formattedDate} • {formattedTime} (SL Time)</span>
-                        </span>
-                        {statusBadge}
-                      </div>
-                    );
-                  })()}
-
-                  <p className="text-xs text-slate-400 pt-0.5">
-                    {activeMeeting 
-                      ? `${t.scheduledDurationPrefix} ${activeMeeting.duration_minutes} ${t.minsUnit} • ${t.minStayRequiredPrefix} ${minRequiredMinutes} ${t.minsUnit}.`
-                      : t.zoomReadyHint}
-                  </p>
-
-                  {/* Teacher Class Note / Instructions */}
-                  {activeMeeting?.description && (
-                    <div className="mt-2 p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-200 text-xs flex items-start gap-2">
-                      <AlertCircle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
-                      <span>{activeMeeting.description}</span>
-                    </div>
-                  )}
                 </div>
                 <div className="w-10 h-10 rounded-2xl bg-blue-500/10 text-blue-400 flex items-center justify-center flex-shrink-0">
                   <Video className="w-5 h-5" />
                 </div>
               </div>
 
-              {activeMeeting && isUnlocked && (
+              {activeMeetings.length > 0 && isUnlocked && (
                 <div className="flex flex-wrap items-center gap-3 text-xs text-slate-300 bg-[#070b14] p-3 rounded-xl border border-slate-800/60 w-fit">
                   <ShieldCheck className="w-4 h-4 text-emerald-400 flex-shrink-0" />
                   <span>
@@ -1756,43 +1706,139 @@ export default function StudentPortal() {
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center gap-3 pt-2">
-                {!isUnlocked ? (
-                  <button
-                    disabled
-                    className="px-6 py-3 rounded-2xl font-bold text-xs flex items-center gap-2 bg-slate-800/80 border border-slate-700 text-slate-400 cursor-not-allowed"
-                  >
-                    <Lock className="w-4 h-4 text-amber-400" />
-                    <span>{t.lockedPaymentRequired}</span>
-                  </button>
-                ) : (
-                  <button
-                    onClick={handleJoinClass}
-                    disabled={isJoiningZoom || (!activeMeeting?.join_url && !currentCourse.zoom_link)}
-                    className={`px-6 py-3 rounded-2xl font-bold text-xs flex items-center gap-2 shadow-lg transition ${
-                      activeMeeting?.join_url || currentCourse.zoom_link 
-                        ? 'bg-blue-600 hover:bg-blue-500 text-white shadow-blue-600/30 cursor-pointer' 
-                        : 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                    }`}
-                  >
-                    {isJoiningZoom ? <Loader2 className="w-4 h-4 animate-spin" /> : <Video className="w-4 h-4" />}
-                    <span>{isJoiningZoom ? t.generatingPersonalEntry : t.joinLiveClassBtn}</span>
-                  </button>
-                )}
+              {activeMeetings.length === 0 ? (
+                <div className="p-6 rounded-2xl bg-[#070b14] border border-slate-800/80 text-center space-y-3">
+                  <p className="text-xs text-slate-400">{t.zoomReadyHint}</p>
+                  {currentCourse.zoom_link && isUnlocked && (
+                    <button
+                      onClick={() => handleJoinClass()}
+                      disabled={joiningMeetingId === 'default'}
+                      className="px-6 py-3 rounded-2xl font-bold text-xs inline-flex items-center gap-2 shadow-lg transition bg-blue-600 hover:bg-blue-500 text-white shadow-blue-600/30 cursor-pointer"
+                    >
+                      {joiningMeetingId === 'default' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Video className="w-4 h-4" />}
+                      <span>{joiningMeetingId === 'default' ? t.generatingPersonalEntry : t.joinLiveClassBtn}</span>
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {activeMeetings.map((mtg) => {
+                    const isThisJoining = joiningMeetingId === mtg.id;
+                    const reqMins = mtg.min_attendance_minutes || 30;
 
-                {attendanceStatus === 'Present' && isUnlocked && (
-                  <span className="flex items-center gap-1.5 text-xs text-emerald-400 font-semibold bg-emerald-500/10 px-3 py-2 rounded-xl border border-emerald-500/20">
-                    <CheckCircle2 className="w-4 h-4" /> {t.attendanceVerifiedBadge(verifiedStayMinutes)}
-                  </span>
-                )}
+                    let formattedDate = '';
+                    let formattedTime = '';
+                    let statusBadge = null;
 
-                {attendanceStatus && attendanceStatus !== 'Present' && isUnlocked && (
-                  <span className="flex items-center gap-1.5 text-xs text-amber-400 font-semibold bg-amber-500/10 px-3 py-2 rounded-xl border border-amber-500/20">
-                    <Clock className="w-4 h-4 animate-pulse" />
-                    {t.verifyingAttendanceBadge(verifiedStayMinutes, minRequiredMinutes)}
-                  </span>
-                )}
-              </div>
+                    if (mtg.scheduled_start) {
+                      const startMs = new Date(mtg.scheduled_start).getTime();
+                      const endMs = startMs + (mtg.duration_minutes || 120) * 60000;
+                      const nowMs = Date.now();
+                      const diffMins = Math.round((startMs - nowMs) / 60000);
+
+                      formattedDate = new Date(mtg.scheduled_start).toLocaleDateString(
+                        lang === 'ta' ? 'ta-LK' : 'en-US',
+                        { timeZone: 'Asia/Colombo', weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }
+                      );
+                      formattedTime = new Date(mtg.scheduled_start).toLocaleTimeString('en-US', {
+                        timeZone: 'Asia/Colombo',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        hour12: true
+                      });
+
+                      if (nowMs >= startMs && nowMs <= endMs) {
+                        statusBadge = (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-500/20 border border-red-500/40 text-red-300 text-[10px] font-bold animate-pulse">
+                            <span className="w-1.5 h-1.5 rounded-full bg-red-400"></span>
+                            {lang === 'ta' ? 'நேரலை வகுப்பு நடைபெறுகிறது' : 'LIVE NOW'}
+                          </span>
+                        );
+                      } else if (diffMins > 0 && diffMins <= 1440) {
+                        const hrs = Math.floor(diffMins / 60);
+                        const mins = diffMins % 60;
+                        const timeStr = hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`;
+                        statusBadge = (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-bold">
+                            {lang === 'ta' ? `இன்னும் ${timeStr} இல் ஆரம்பம்` : `Starts in ${timeStr}`}
+                          </span>
+                        );
+                      }
+                    }
+
+                    return (
+                      <div
+                        key={mtg.id}
+                        className="p-5 rounded-2xl bg-[#131c31] border border-slate-700/60 flex flex-col justify-between gap-4"
+                      >
+                        <div className="space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h3 className="text-sm font-bold text-white">{mtg.topic || currentCourse.title}</h3>
+                            {statusBadge}
+                          </div>
+
+                          {mtg.scheduled_start && (
+                            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-blue-500/10 border border-blue-500/25 text-blue-300 text-xs font-bold">
+                              <Calendar className="w-3.5 h-3.5 text-blue-400" />
+                              <span>{formattedDate} • {formattedTime} (SL Time)</span>
+                            </div>
+                          )}
+
+                          <p className="text-[11px] text-slate-400">
+                            {t.scheduledDurationPrefix} {mtg.duration_minutes} {t.minsUnit} • {t.minStayRequiredPrefix} {reqMins} {t.minsUnit}.
+                          </p>
+
+                          {mtg.description && (
+                            <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-200 text-xs flex items-start gap-2">
+                              <AlertCircle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
+                              <span>{mtg.description}</span>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="pt-1">
+                          {!isUnlocked ? (
+                            <button
+                              disabled
+                              className="w-full py-3 rounded-xl font-bold text-xs flex items-center justify-center gap-2 bg-slate-800/80 border border-slate-700 text-slate-400 cursor-not-allowed"
+                            >
+                              <Lock className="w-4 h-4 text-amber-400" />
+                              <span>{t.lockedPaymentRequired}</span>
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => handleJoinClass(mtg)}
+                              disabled={isThisJoining || (!mtg.join_url && !currentCourse.zoom_link)}
+                              className={`w-full py-3 rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-lg transition ${
+                                mtg.join_url || currentCourse.zoom_link
+                                  ? 'bg-blue-600 hover:bg-blue-500 text-white shadow-blue-600/30 cursor-pointer'
+                                  : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                              }`}
+                            >
+                              {isThisJoining ? <Loader2 className="w-4 h-4 animate-spin" /> : <Video className="w-4 h-4" />}
+                              <span>{isThisJoining ? t.generatingPersonalEntry : t.joinLiveClassBtn}</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Live Attendance Status Bar */}
+              {attendanceStatus === 'Present' && isUnlocked && (
+                <div className="flex items-center gap-1.5 text-xs text-emerald-400 font-semibold bg-emerald-500/10 px-3 py-2 rounded-xl border border-emerald-500/20 w-fit">
+                  <CheckCircle2 className="w-4 h-4" /> {t.attendanceVerifiedBadge(verifiedStayMinutes)}
+                </div>
+              )}
+
+              {attendanceStatus && attendanceStatus !== 'Present' && isUnlocked && (
+                <div className="flex items-center gap-1.5 text-xs text-amber-400 font-semibold bg-amber-500/10 px-3 py-2 rounded-xl border border-amber-500/20 w-fit">
+                  <Clock className="w-4 h-4 animate-pulse" />
+                  {t.verifyingAttendanceBadge(verifiedStayMinutes, minRequiredMinutes)}
+                </div>
+              )}
             </div>
 
             {/* RECORDINGS, TUTES, EXAMS & QUIZZES */}

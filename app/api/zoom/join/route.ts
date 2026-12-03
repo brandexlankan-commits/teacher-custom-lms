@@ -3,7 +3,7 @@ import { supabase } from '@/lib/supabase';
 
 export async function POST(req: Request) {
   try {
-    const { studentId, courseId, deviceFingerprint } = await req.json();
+    const { studentId, courseId, meetingId, meetingRowId, deviceFingerprint } = await req.json();
 
     if (!studentId || !courseId || !deviceFingerprint) {
       return NextResponse.json(
@@ -46,7 +46,8 @@ export async function POST(req: Request) {
     const currentMonth = todayStr.slice(0, 7); // 'YYYY-MM'
     const dayOfMonth = Number(todayStr.slice(8, 10));
 
-    const isFreeCard = Boolean(enrollment.is_free_card);
+    const payTypeRaw = String(enrollment.payment_type || 'full').toLowerCase();
+    const isFreeCard = Boolean(enrollment.is_free_card) || payTypeRaw === 'free';
     const hasValidExtension = Boolean(enrollment.access_until && todayStr <= enrollment.access_until);
     const isWithinGracePeriod = dayOfMonth <= 5;
 
@@ -71,14 +72,42 @@ export async function POST(req: Request) {
       );
     }
 
-    // 3. Fetch Latest Zoom Meeting & Course Fallback Link
-    const { data: meeting } = await supabase
-      .from('zoom_meetings')
-      .select('*')
-      .eq('course_id', courseId)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    // 3. Fetch Selected Zoom Meeting (by meetingRowId or meetingId, fallback to latest for course)
+    let meeting: any = null;
+
+    if (meetingRowId) {
+      const { data: byRow } = await supabase
+        .from('zoom_meetings')
+        .select('*')
+        .eq('id', meetingRowId)
+        .eq('course_id', courseId)
+        .maybeSingle();
+      meeting = byRow;
+    }
+
+    if (!meeting && meetingId) {
+      const { data: byMtgId } = await supabase
+        .from('zoom_meetings')
+        .select('*')
+        .eq('meeting_id', String(meetingId))
+        .eq('course_id', courseId)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      meeting = byMtgId;
+    }
+
+    if (!meeting) {
+      const { data: latestMtg } = await supabase
+        .from('zoom_meetings')
+        .select('*')
+        .eq('course_id', courseId)
+        .order('scheduled_start', { ascending: true, nullsFirst: false })
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      meeting = latestMtg;
+    }
 
     const { data: course } = await supabase
       .from('courses')
@@ -146,19 +175,24 @@ export async function POST(req: Request) {
       }
     }
 
-    // 5. Create or reuse today's Attendance Session in 'Joined (Verifying)' status until minimum stay time is met
+    // 5. Create or reuse today's Attendance Session for this specific meeting in 'Joined (Verifying)' status
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
 
-    const { data: existingAtt } = await supabase
+    let attQuery = supabase
       .from('attendance')
       .select('*')
       .eq('student_id', studentId)
       .eq('course_id', courseId)
       .gte('marked_at', todayStart.toISOString())
       .order('marked_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
+      .limit(1);
+
+    if (meeting?.meeting_id) {
+      attQuery = attQuery.eq('meeting_id', meeting.meeting_id);
+    }
+
+    const { data: existingAtt } = await attQuery.maybeSingle();
 
     let attendanceId = existingAtt?.id;
     let currentVerifiedMinutes = existingAtt?.verified_minutes || 0;

@@ -91,7 +91,7 @@ const UI_TEXT = {
 
     // Class Hub & Tabs
     backToAllClasses: '← Back to all classes',
-    liveMeetingActive: 'Live Meeting Active',
+    liveMeetingActive: 'Scheduled Classes Active',
     tabZoom: 'Live Zoom Class',
     tabPhysical: 'Physical Class',
     tabStudents: 'Student Management',
@@ -100,9 +100,9 @@ const UI_TEXT = {
     tabQuizzes: 'Exams & Quizzes',
 
     // Tab 1: Zoom
-    createZoomMeetingTitle: 'Create Protected Zoom Meeting',
+    createZoomMeetingTitle: 'Schedule Protected Zoom Class',
     classTopic: 'Class Topic',
-    classTopicPlaceholder: 'e.g. Unit 05 Discussion',
+    classTopicPlaceholder: 'e.g. Unit 05 Discussion (Morning Session)',
     classDateLabel: 'Class Date (Sri Lanka)',
     startTimeLabel: 'Start Time',
     classNoteLabel: 'Class Note / Instructions for Students (Optional)',
@@ -111,18 +111,21 @@ const UI_TEXT = {
     minAttendanceStay: 'Min. Attendance Stay (Mins)',
     zoomSecurityNote: (mins: string) =>
       `Anti-Link-Sharing & Waiting Room enabled: Only enrolled, approved students logged in from their 1-device-locked LMS account can enter. Students leaving before ${mins || 30} mins are not marked Present.`,
-    creatingMeeting: 'Creating Protected Meeting...',
-    generateZoomMeeting: 'Generate Protected Zoom Meeting',
-    activeZoomDetails: 'Active Zoom Details',
+    creatingMeeting: 'Scheduling Protected Class...',
+    generateZoomMeeting: 'Schedule Protected Zoom Class',
+    activeZoomDetails: 'Scheduled Zoom Classes',
     topicLabel: 'Topic',
     minStayBadge: 'Min Stay',
     passLabel: 'Pass',
     startClassAsHost: 'Start Class as Host',
-    copyProtectedNotice: 'Copy Protected LMS Class Notice',
-    syncZoomLogs: 'Sync Real Zoom Attendance Logs',
-    syncingZoomLogs: 'Syncing Zoom Server Logs...',
-    noZoomMeetingYet: 'No Zoom meeting has been created for this class yet.',
-    zoomCreatedAlert: 'Zoom Live Meeting created with Anti-Link-Sharing & Attendance Verification!',
+    copyProtectedNotice: 'Copy Notice',
+    syncZoomLogs: 'Sync Attendance',
+    syncingZoomLogs: 'Syncing...',
+    deleteScheduleTitle: 'Delete Schedule',
+    confirmDeleteSchedule: (topic: string) => `Are you sure you want to delete the scheduled class "${topic}"? It will be removed from both Teacher and Student dashboards.`,
+    scheduleDeletedAlert: 'Scheduled class deleted successfully!',
+    noZoomMeetingYet: 'No Zoom classes scheduled for this course yet.',
+    zoomCreatedAlert: 'Zoom Live Class scheduled with Anti-Link-Sharing & Attendance Verification!',
     configureZoomFirstAlert: 'Please go to the Zoom Account tab first, enter your Zoom Credentials, and click Save.',
     noticeCopiedAlert: 'Secure LMS Class Invite copied to clipboard!',
     noMeetingIdSyncAlert: 'No active Zoom meeting ID found to sync.',
@@ -404,7 +407,7 @@ const UI_TEXT = {
 
     // Class Hub & Tabs
     backToAllClasses: '← அனைத்து வகுப்புகளுக்கும் திரும்பு',
-    liveMeetingActive: 'நேரடி வகுப்பு செயலில் உள்ளது',
+    liveMeetingActive: 'திட்டமிடப்பட்ட வகுப்புகள் செயலில் உள்ளன',
     tabZoom: 'நேரடி Zoom வகுப்பு',
     tabPhysical: 'நேரடி வகுப்பு (Physical)',
     tabStudents: 'மாணவர் நிர்வாகம்',
@@ -413,9 +416,9 @@ const UI_TEXT = {
     tabQuizzes: 'பரீட்சைகள் & வினாவிடைகள்',
 
     // Tab 1: Zoom
-    createZoomMeetingTitle: 'பாதுகாக்கப்பட்ட Zoom வகுப்பை உருவாக்கு',
+    createZoomMeetingTitle: 'பாதுகாக்கப்பட்ட Zoom வகுப்பைத் திட்டமிடு',
     classTopic: 'வகுப்புத் தலைப்பு',
-    classTopicPlaceholder: 'உதா: அலகு 05 கலந்துரையாடல்',
+    classTopicPlaceholder: 'உதா: அலகு 05 கலந்துரையாடல் (காலை வகுப்பு)',
     classDateLabel: 'வகுப்பு திகதி (இலங்கை நேரம்)',
     startTimeLabel: 'ஆரம்ப நேரம்',
     classNoteLabel: 'மாணவர்களுக்கான குறிப்பு / அறிவுறுத்தல் (விரும்பினால்)',
@@ -424,18 +427,21 @@ const UI_TEXT = {
     minAttendanceStay: 'குறைந்தபட்ச வருகை நேரம் (நிமிடங்கள்)',
     zoomSecurityNote: (mins: string) =>
       `இணைப்புப் பகிர்வுத் தடுப்பு & Waiting Room செயலில் உள்ளது: 1-சாதனப் பூட்டு கொண்ட LMS கணக்கில் உள்நுழைந்த அங்கீகரிக்கப்பட்ட மாணவர்கள் மட்டுமே இணைய முடியும். ${mins || 30} நிமிடங்களுக்கு முன் வெளியேறும் மாணவர்களுக்கு வருகை (Present) பதிவு செய்யப்படாது.`,
-    creatingMeeting: 'பாதுகாக்கப்பட்ட வகுப்பு உருவாக்கப்படுகிறது...',
-    generateZoomMeeting: 'பாதுகாக்கப்பட்ட Zoom வகுப்பை உருவாக்கு',
-    activeZoomDetails: 'செயலில் உள்ள Zoom விவரங்கள்',
+    creatingMeeting: 'வகுப்பு திட்டமிடப்படுகிறது...',
+    generateZoomMeeting: 'பாதுகாக்கப்பட்ட Zoom வகுப்பைத் திட்டமிடு',
+    activeZoomDetails: 'திட்டமிடப்பட்ட Zoom வகுப்புகள்',
     topicLabel: 'தலைப்பு',
     minStayBadge: 'குறைந்தபட்ச நேரம்',
     passLabel: 'கடவுச்சொல்',
     startClassAsHost: 'ஆசிரியராக வகுப்பைத் தொடங்கு',
-    copyProtectedNotice: 'பாதுகாக்கப்பட்ட LMS வகுப்பு அறிவிப்பை நகலெடு',
-    syncZoomLogs: 'உண்மையான Zoom வருகைப் பதிவுகளை ஒத்திசை',
-    syncingZoomLogs: 'Zoom சேவையகப் பதிவுகள் ஒத்திசைக்கப்படுகின்றன...',
-    noZoomMeetingYet: 'இந்த வகுப்பிற்கு இதுவரை Zoom சந்திப்பு எதுவும் உருவாக்கப்படவில்லை.',
-    zoomCreatedAlert: 'இணைப்புப் பகிர்வுத் தடுப்பு மற்றும் வருகைச் சரிபார்ப்புடன் Zoom நேரடி வகுப்பு உருவாக்கப்பட்டது!',
+    copyProtectedNotice: 'அறிவிப்பை நகலெடு',
+    syncZoomLogs: 'வருகை ஒத்திசை',
+    syncingZoomLogs: 'ஒத்திசைக்கப்படுகிறது...',
+    deleteScheduleTitle: 'திட்டத்தை நீக்கு',
+    confirmDeleteSchedule: (topic: string) => `"${topic}" வகுப்புத் திட்டத்தை நிச்சயமாக நீக்க விரும்புகிறீர்களா? இது ஆசிரியர் மற்றும் மாணவர் பக்கங்களிலிருந்து நீக்கப்படும்.`,
+    scheduleDeletedAlert: 'திட்டமிடப்பட்ட வகுப்பு வெற்றிகரமாக நீக்கப்பட்டது!',
+    noZoomMeetingYet: 'இந்த வகுப்பிற்கு இதுவரை Zoom வகுப்புகள் எதுவும் திட்டமிடப்படவில்லை.',
+    zoomCreatedAlert: 'இணைப்புப் பகிர்வுத் தடுப்பு மற்றும் வருகைச் சரிபார்ப்புடன் Zoom நேரடி வகுப்பு திட்டமிடப்பட்டது!',
     configureZoomFirstAlert: 'முதலில் Zoom கணக்கு பகுதிக்குச் சென்று, உங்கள் Zoom விவரங்களை உள்ளிட்டு சேமிக்கவும்.',
     noticeCopiedAlert: 'பாதுகாக்கப்பட்ட LMS வகுப்பு அழைப்பு நகலெடுக்கப்பட்டது!',
     noMeetingIdSyncAlert: 'ஒத்திசைக்க செயலில் உள்ள Zoom Meeting ID எதுவும் காணப்படவில்லை.',
@@ -774,7 +780,7 @@ export default function TeacherMasterDashboard() {
   const [scoreInputs, setScoreInputs] = useState<Record<string, string>>({});
   const [savingFeedbackId, setSavingFeedbackId] = useState<string | null>(null);
 
-  // Zoom Meeting Creator inside Course Hub (with Date, Time & Class Note)
+  // Zoom Meeting Creator inside Course Hub (Multiple Scheduled Meetings Supported)
   const [meetingTopic, setMeetingTopic] = useState('');
   const [meetingDate, setMeetingDate] = useState('');
   const [meetingTime, setMeetingTime] = useState('08:30');
@@ -782,8 +788,9 @@ export default function TeacherMasterDashboard() {
   const [meetingDuration, setMeetingDuration] = useState('120');
   const [minAttendanceMins, setMinAttendanceMins] = useState('30');
   const [isCreatingMeeting, setIsCreatingMeeting] = useState(false);
-  const [isSyncingAttendance, setIsSyncingAttendance] = useState(false);
-  const [activeMeeting, setActiveMeeting] = useState<any | null>(null);
+  const [syncingMeetingId, setSyncingMeetingId] = useState<string | null>(null);
+  const [deletingMeetingRowId, setDeletingMeetingRowId] = useState<string | null>(null);
+  const [activeMeetings, setActiveMeetings] = useState<any[]>([]);
 
   // Course Specific Data
   const [students, setStudents] = useState<any[]>([]);
@@ -1158,14 +1165,14 @@ export default function TeacherMasterDashboard() {
   const loadCourseDetails = async (courseId: string) => {
     const activeMonth = currentMonth || getColomboDateInfo().currentMonth;
 
-    const { data: mtg } = await supabase
+    // Fetch ALL scheduled Zoom meetings for this class (ordered by scheduled_start / created_at)
+    const { data: mtgs } = await supabase
       .from('zoom_meetings')
       .select('*')
       .eq('course_id', courseId)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    setActiveMeeting(mtg || null);
+      .order('scheduled_start', { ascending: true, nullsFirst: false })
+      .order('created_at', { ascending: false });
+    setActiveMeetings(mtgs || []);
 
     const { data: slp } = await supabase
       .from('slips')
@@ -1864,20 +1871,38 @@ export default function TeacherMasterDashboard() {
     }
   };
 
-  const handleSyncZoomAttendance = async () => {
-    if (!selectedCourse || !activeMeeting?.meeting_id) {
+  const handleDeleteZoomSchedule = async (meetingRow: any) => {
+    if (!selectedCourse || !meetingRow?.id) return;
+    if (!confirm(t.confirmDeleteSchedule(meetingRow.topic || selectedCourse.title))) return;
+
+    setDeletingMeetingRowId(meetingRow.id);
+    try {
+      const { error } = await supabase.from('zoom_meetings').delete().eq('id', meetingRow.id);
+      if (error) throw new Error(error.message);
+
+      await loadCourseDetails(selectedCourse.id);
+      alert(t.scheduleDeletedAlert);
+    } catch (err: any) {
+      alert('Delete Error: ' + err.message);
+    } finally {
+      setDeletingMeetingRowId(null);
+    }
+  };
+
+  const handleSyncZoomAttendance = async (meetingItem: any) => {
+    if (!selectedCourse || !meetingItem?.meeting_id) {
       alert(t.noMeetingIdSyncAlert);
       return;
     }
 
-    setIsSyncingAttendance(true);
+    setSyncingMeetingId(meetingItem.meeting_id);
     try {
       const res = await fetch('/api/zoom/attendance', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           courseId: selectedCourse.id,
-          meetingId: activeMeeting.meeting_id
+          meetingId: meetingItem.meeting_id
         })
       });
 
@@ -1892,26 +1917,26 @@ export default function TeacherMasterDashboard() {
     } catch (err: any) {
       alert('Sync Notice: ' + err.message);
     } finally {
-      setIsSyncingAttendance(false);
+      setSyncingMeetingId(null);
     }
   };
 
-  const handleCopyWhatsAppText = () => {
-    if (!activeMeeting || !selectedCourse) return;
+  const handleCopyWhatsAppText = (meetingItem: any) => {
+    if (!meetingItem || !selectedCourse) return;
     const portalUrl =
       typeof window !== 'undefined' ? window.location.origin : 'https://sciencehubjaffna.com';
 
     let scheduleLinesEn = '';
     let scheduleLinesTa = '';
-    if (activeMeeting.scheduled_start) {
-      const dateStr = new Date(activeMeeting.scheduled_start).toLocaleDateString('en-US', {
+    if (meetingItem.scheduled_start) {
+      const dateStr = new Date(meetingItem.scheduled_start).toLocaleDateString('en-US', {
         timeZone: 'Asia/Colombo',
         weekday: 'short',
         year: 'numeric',
         month: 'short',
         day: 'numeric'
       });
-      const timeStr = new Date(activeMeeting.scheduled_start).toLocaleTimeString('en-US', {
+      const timeStr = new Date(meetingItem.scheduled_start).toLocaleTimeString('en-US', {
         timeZone: 'Asia/Colombo',
         hour: '2-digit',
         minute: '2-digit',
@@ -1921,26 +1946,26 @@ export default function TeacherMasterDashboard() {
       scheduleLinesTa = `📅 திகதி: ${dateStr}\n⏰ நேரம்: ${timeStr} (SL Time)\n`;
     }
 
-    const noteLineEn = activeMeeting.description ? `📝 Note: ${activeMeeting.description}\n` : '';
-    const noteLineTa = activeMeeting.description ? `📝 குறிப்பு: ${activeMeeting.description}\n` : '';
+    const noteLineEn = meetingItem.description ? `📝 Note: ${meetingItem.description}\n` : '';
+    const noteLineTa = meetingItem.description ? `📝 குறிப்பு: ${meetingItem.description}\n` : '';
 
     const msg = lang === 'ta'
       ? `📢 *Science Hub - Jaffna | ${selectedCourse.title} - நேரடி Zoom வகுப்பு*\n\n` +
-        `📌 தலைப்பு: ${activeMeeting.topic}\n` +
+        `📌 தலைப்பு: ${meetingItem.topic}\n` +
         scheduleLinesTa +
-        `⏱️ கால அளவு: ${activeMeeting.duration_minutes} நிமிடங்கள்\n` +
+        `⏱️ கால அளவு: ${meetingItem.duration_minutes} நிமிடங்கள்\n` +
         noteLineTa +
         `\n🔐 *பாதுகாக்கப்பட்ட LMS வகுப்பு நுழைவு:*\n` +
         `உங்கள் மாணவர் தளத்தில் உள்நுழைந்து *"Join Live Class"* என்பதைக் கிளிக் செய்து இணையவும்:\n${portalUrl}\n\n` +
-        `⚠️ குறிப்பு: பாதுகாப்பிற்காக நேரடி இணைப்புகள் முடக்கப்பட்டுள்ளன. வருகை பதிவு செய்ய குறைந்தது ${activeMeeting.min_attendance_minutes || 30} நிமிடங்கள் வகுப்பில் இருக்க வேண்டும்.`
+        `⚠️ குறிப்பு: பாதுகாப்பிற்காக நேரடி இணைப்புகள் முடக்கப்பட்டுள்ளன. வருகை பதிவு செய்ய குறைந்தது ${meetingItem.min_attendance_minutes || 30} நிமிடங்கள் வகுப்பில் இருக்க வேண்டும்.`
       : `📢 *Science Hub - Jaffna | ${selectedCourse.title} - Live Zoom Class*\n\n` +
-        `📌 Topic: ${activeMeeting.topic}\n` +
+        `📌 Topic: ${meetingItem.topic}\n` +
         scheduleLinesEn +
-        `⏱️ Duration: ${activeMeeting.duration_minutes} Minutes\n` +
+        `⏱️ Duration: ${meetingItem.duration_minutes} Minutes\n` +
         noteLineEn +
         `\n🔐 *Protected LMS Class Entry:*\n` +
         `Log in to your Student Portal and click *"Join Live Class"* to enter:\n${portalUrl}\n\n` +
-        `⚠️ Note: Direct links are disabled for security. You must stay at least ${activeMeeting.min_attendance_minutes || 30} mins for attendance to be marked.`;
+        `⚠️ Note: Direct links are disabled for security. You must stay at least ${meetingItem.min_attendance_minutes || 30} mins for attendance to be marked.`;
 
     navigator.clipboard.writeText(msg);
     alert(t.noticeCopiedAlert);
@@ -3055,9 +3080,9 @@ export default function TeacherMasterDashboard() {
                 <span className="text-xs text-slate-400">{selectedCourse.grade} • {selectedCourse.class_type}</span>
               </div>
 
-              {activeMeeting && (
-                <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-bold animate-pulse">
-                  <Radio className="w-3.5 h-3.5" /> {t.liveMeetingActive}
+              {activeMeetings.length > 0 && (
+                <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-bold">
+                  <Radio className="w-3.5 h-3.5 animate-pulse" /> {t.liveMeetingActive} ({activeMeetings.length})
                 </span>
               )}
             </div>
@@ -3070,7 +3095,7 @@ export default function TeacherMasterDashboard() {
                   activeTab === 'zoom' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/30' : 'text-slate-400 hover:text-white'
                 }`}
               >
-                <Video className="w-4 h-4" /> {t.tabZoom}
+                <Video className="w-4 h-4" /> {t.tabZoom} ({activeMeetings.length})
               </button>
 
               <button
@@ -3119,10 +3144,10 @@ export default function TeacherMasterDashboard() {
               </button>
             </div>
 
-            {/* TAB 1: ZOOM */}
+            {/* TAB 1: ZOOM (MULTIPLE SCHEDULES + DELETE OPTION) */}
             {activeTab === 'zoom' && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <form onSubmit={handleCreateZoomMeeting} className="bg-[#0c1322] border border-slate-800/80 p-6 rounded-3xl space-y-4 shadow-xl">
+                <form onSubmit={handleCreateZoomMeeting} className="bg-[#0c1322] border border-slate-800/80 p-6 rounded-3xl space-y-4 shadow-xl h-fit">
                   <div className="flex items-center gap-2">
                     <Video className="w-5 h-5 text-blue-400" />
                     <h3 className="font-bold text-sm text-white">{t.createZoomMeetingTitle}</h3>
@@ -3202,86 +3227,115 @@ export default function TeacherMasterDashboard() {
                   </button>
                 </form>
 
-                <div className="bg-[#0c1322] border border-slate-800/80 p-6 rounded-3xl space-y-4 shadow-xl flex flex-col justify-between">
-                  <div>
+                {/* ALL SCHEDULED MEETINGS LIST */}
+                <div className="bg-[#0c1322] border border-slate-800/80 p-6 rounded-3xl space-y-4 shadow-xl">
+                  <div className="flex items-center justify-between">
                     <h3 className="font-bold text-sm text-white flex items-center gap-2">
-                      <Radio className="w-4 h-4 text-emerald-400" /> {t.activeZoomDetails}
+                      <Radio className="w-4 h-4 text-emerald-400" /> {t.activeZoomDetails} ({activeMeetings.length})
                     </h3>
-
-                    {activeMeeting ? (
-                      <div className="mt-4 space-y-4">
-                        <div className="p-4 rounded-2xl bg-[#131c31] border border-slate-700/50 space-y-2">
-                          <div className="flex items-center justify-between">
-                            <span className="text-[10px] text-blue-400 font-bold uppercase tracking-wider">{t.topicLabel}</span>
-                            <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
-                              {t.minStayBadge}: {activeMeeting.min_attendance_minutes || 30}m
-                            </span>
-                          </div>
-                          <h4 className="text-sm font-bold text-white">{activeMeeting.topic}</h4>
-
-                          {activeMeeting.scheduled_start && (
-                            <p className="text-xs font-semibold text-amber-300 pt-0.5">
-                              📅{' '}
-                              {new Date(activeMeeting.scheduled_start).toLocaleDateString('en-US', {
-                                timeZone: 'Asia/Colombo',
-                                weekday: 'short',
-                                year: 'numeric',
-                                month: 'short',
-                                day: 'numeric'
-                              })}{' '}
-                              • ⏰{' '}
-                              {new Date(activeMeeting.scheduled_start).toLocaleTimeString('en-US', {
-                                timeZone: 'Asia/Colombo',
-                                hour: '2-digit',
-                                minute: '2-digit',
-                                hour12: true
-                              })}{' '}
-                              (SL Time)
-                            </p>
-                          )}
-
-                          {activeMeeting.description && (
-                            <p className="text-[11px] text-slate-300 bg-[#070b14]/80 px-3 py-2 rounded-xl border border-slate-800">
-                              📝 {activeMeeting.description}
-                            </p>
-                          )}
-
-                          <div className="flex gap-4 pt-1 font-mono text-xs text-slate-300">
-                            <span>ID: <strong className="text-white">{activeMeeting.meeting_id || 'N/A'}</strong></span>
-                            <span>{t.passLabel}: <strong className="text-emerald-400">{activeMeeting.password || 'None'}</strong></span>
-                          </div>
-                        </div>
-
-                        <div className="space-y-2">
-                          <a
-                            href={activeMeeting.start_url} target="_blank" rel="noreferrer"
-                            className="w-full py-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
-                          >
-                            <ExternalLink className="w-4 h-4" /> {t.startClassAsHost}
-                          </a>
-                          <button
-                            onClick={handleCopyWhatsAppText}
-                            className="w-full py-3 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 border border-emerald-500/40 text-emerald-400 hover:text-white font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
-                          >
-                            <Share2 className="w-4 h-4" /> {t.copyProtectedNotice}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isSyncingAttendance}
-                            onClick={handleSyncZoomAttendance}
-                            className="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-blue-600/20 border border-slate-700 hover:border-blue-500/40 text-slate-300 hover:text-blue-300 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50"
-                          >
-                            <RefreshCw className={`w-3.5 h-3.5 ${isSyncingAttendance ? 'animate-spin' : ''}`} />
-                            <span>{isSyncingAttendance ? t.syncingZoomLogs : t.syncZoomLogs}</span>
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="mt-12 text-center text-slate-500 text-xs">
-                        <p>{t.noZoomMeetingYet}</p>
-                      </div>
-                    )}
                   </div>
+
+                  {activeMeetings.length > 0 ? (
+                    <div className="space-y-4 max-h-[640px] overflow-y-auto pr-1">
+                      {activeMeetings.map((mtg) => {
+                        const isThisSyncing = syncingMeetingId === mtg.meeting_id;
+                        const isThisDeleting = deletingMeetingRowId === mtg.id;
+
+                        return (
+                          <div key={mtg.id} className="p-4 rounded-2xl bg-[#131c31] border border-slate-700/60 space-y-3">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="space-y-1 min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-[10px] text-blue-400 font-bold uppercase tracking-wider">{t.topicLabel}</span>
+                                  <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+                                    {t.minStayBadge}: {mtg.min_attendance_minutes || 30}m
+                                  </span>
+                                  <span className="text-[10px] font-mono text-slate-400 bg-[#070b14] px-2 py-0.5 rounded border border-slate-800">
+                                    {mtg.duration_minutes} mins
+                                  </span>
+                                </div>
+                                <h4 className="text-sm font-bold text-white">{mtg.topic}</h4>
+                              </div>
+
+                              <button
+                                type="button"
+                                disabled={isThisDeleting}
+                                onClick={() => handleDeleteZoomSchedule(mtg)}
+                                title={t.deleteScheduleTitle}
+                                className="p-2 rounded-xl bg-slate-800/90 hover:bg-red-600 text-slate-400 hover:text-white transition cursor-pointer disabled:opacity-50 flex-shrink-0"
+                              >
+                                {isThisDeleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+                              </button>
+                            </div>
+
+                            {mtg.scheduled_start && (
+                              <p className="text-xs font-semibold text-amber-300">
+                                📅{' '}
+                                {new Date(mtg.scheduled_start).toLocaleDateString('en-US', {
+                                  timeZone: 'Asia/Colombo',
+                                  weekday: 'short',
+                                  year: 'numeric',
+                                  month: 'short',
+                                  day: 'numeric'
+                                })}{' '}
+                                • ⏰{' '}
+                                {new Date(mtg.scheduled_start).toLocaleTimeString('en-US', {
+                                  timeZone: 'Asia/Colombo',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                  hour12: true
+                                })}{' '}
+                                (SL Time)
+                              </p>
+                            )}
+
+                            {mtg.description && (
+                              <p className="text-[11px] text-slate-300 bg-[#070b14]/80 px-3 py-2 rounded-xl border border-slate-800">
+                                📝 {mtg.description}
+                              </p>
+                            )}
+
+                            <div className="flex flex-wrap gap-4 font-mono text-xs text-slate-300">
+                              <span>ID: <strong className="text-white">{mtg.meeting_id || 'N/A'}</strong></span>
+                              <span>{t.passLabel}: <strong className="text-emerald-400">{mtg.password || 'None'}</strong></span>
+                            </div>
+
+                            <div className="pt-1 space-y-2">
+                              <a
+                                href={mtg.start_url} target="_blank" rel="noreferrer"
+                                className="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5" /> {t.startClassAsHost}
+                              </a>
+
+                              <div className="grid grid-cols-2 gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopyWhatsAppText(mtg)}
+                                  className="py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 border border-emerald-500/40 text-emerald-400 hover:text-white font-bold text-[11px] flex items-center justify-center gap-1.5 transition cursor-pointer"
+                                >
+                                  <Share2 className="w-3.5 h-3.5" /> {t.copyProtectedNotice}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isThisSyncing}
+                                  onClick={() => handleSyncZoomAttendance(mtg)}
+                                  className="py-2 rounded-xl bg-slate-800 hover:bg-blue-600/20 border border-slate-700 hover:border-blue-500/40 text-slate-300 hover:text-blue-300 font-bold text-[11px] flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                                >
+                                  <RefreshCw className={`w-3.5 h-3.5 ${isThisSyncing ? 'animate-spin' : ''}`} />
+                                  <span>{isThisSyncing ? t.syncingZoomLogs : t.syncZoomLogs}</span>
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="mt-12 text-center text-slate-500 text-xs">
+                      <p>{t.noZoomMeetingYet}</p>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -4803,21 +4857,23 @@ export default function TeacherMasterDashboard() {
                 value={newTitle} onChange={(e) => setNewTitle(e.target.value)}
                 className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
               />
-              <input
-                type="text" placeholder={t.gradePlaceholder}
-                value={newGrade} onChange={(e) => setNewGrade(e.target.value)}
-                className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
-              />
-              <input
-                type="number" placeholder={t.monthlyFeePlaceholder}
-                value={newFee} onChange={(e) => setNewFee(e.target.value)}
-                className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
-              />
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <button type="button" onClick={() => setShowCreateModal(false)} className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer">
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  type="text" placeholder={t.gradePlaceholder}
+                  value={newGrade} onChange={(e) => setNewGrade(e.target.value)}
+                  className="bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
+                />
+                <input
+                  type="number" placeholder={t.monthlyFeePlaceholder}
+                  value={newFee} onChange={(e) => setNewFee(e.target.value)}
+                  className="bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setShowCreateModal(false)} className="px-4 py-2 bg-slate-800 text-slate-300 text-xs font-bold rounded-xl cursor-pointer">
                   {t.cancel}
                 </button>
-                <button type="submit" disabled={isSubmittingCourse} className="px-5 py-2 rounded-xl bg-purple-600 text-white text-xs font-bold cursor-pointer">
+                <button type="submit" disabled={isSubmittingCourse} className="px-5 py-2 bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold rounded-xl cursor-pointer">
                   {t.createClassBtn}
                 </button>
               </div>
