@@ -71,7 +71,8 @@ export async function POST(req: Request) {
     const zoomStartTimeIso = startDateObj.toISOString().replace(/\.\d{3}Z$/, 'Z');
     const cleanDescription = (description || '').trim();
 
-    // 3. Create Zoom Live Meeting with Registration (approval_type: 0) + Waiting Room + Strict Host-Start Lock
+    // 3. Create Zoom Live Meeting with Mandatory Registration + Single Device Lock
+    // Blocks anyone trying to join directly with Meeting ID + Passcode
     let registrationEnabled = true;
     let meetingRes = await fetch('https://api.zoom.us/v2/users/me/meetings', {
       method: 'POST',
@@ -95,6 +96,7 @@ export async function POST(req: Request) {
           waiting_room: true,
           approval_type: 0,
           registration_type: 1,
+          registrants_confirmation_email: false,
           registrants_email_notification: false,
           allow_multiple_devices: false
         }
@@ -103,7 +105,37 @@ export async function POST(req: Request) {
 
     let meetingData = await meetingRes.json();
 
-    // Fallback for Basic/Free Zoom accounts
+    // Retry with core registration flags if optional email flags cause a parameter error
+    if (!meetingRes.ok) {
+      meetingRes = await fetch('https://api.zoom.us/v2/users/me/meetings', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          topic: topic || 'Live Class Session',
+          agenda: cleanDescription || undefined,
+          type: 2,
+          start_time: zoomStartTimeIso,
+          timezone: 'Asia/Colombo',
+          duration: parsedDuration,
+          settings: {
+            host_video: true,
+            participant_video: false,
+            join_before_host: false,
+            mute_upon_entry: true,
+            waiting_room: true,
+            approval_type: 0,
+            registration_type: 1,
+            allow_multiple_devices: false
+          }
+        })
+      });
+      meetingData = await meetingRes.json();
+    }
+
+    // Fallback ONLY if the Zoom account is a Basic (Free) plan without Registration support
     if (!meetingRes.ok) {
       registrationEnabled = false;
       meetingRes = await fetch('https://api.zoom.us/v2/users/me/meetings', {

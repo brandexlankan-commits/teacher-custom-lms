@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 
-// POST: Student Live Session Heartbeat — upgrades to 'Present' ONLY after minimum required stay duration is completed
+// POST: Student Live Session Heartbeat — upgrades to 'Present' ONLY after minimum required stay duration is completed,
+// or marks 'Absent' once the scheduled class window ends if minimum stay was not reached.
 export async function POST(req: Request) {
   try {
     const { attendanceId, studentId, courseId } = await req.json();
@@ -21,24 +22,44 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Attendance record not found.' }, { status: 404 });
     }
 
-    const { data: meeting } = await supabase
+    // Match the specific meeting if meeting_id is stored on the attendance record
+    let meetingQuery = supabase
       .from('zoom_meetings')
-      .select('min_attendance_minutes, duration_minutes')
-      .eq('course_id', courseId)
+      .select('min_attendance_minutes, duration_minutes, scheduled_start')
+      .eq('course_id', courseId);
+
+    if (att.meeting_id) {
+      meetingQuery = meetingQuery.eq('meeting_id', att.meeting_id);
+    }
+
+    const { data: meeting } = await meetingQuery
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle();
 
     const minRequired = meeting?.min_attendance_minutes || 30;
+    const totalDuration = meeting?.duration_minutes || att.duration_minutes || 120;
 
-    // Calculate verified elapsed minutes based on server timestamp (cannot be spoofed easily)
+    // Calculate verified elapsed minutes based on server timestamp
     const joinedAtMs = new Date(att.joined_at || att.marked_at).getTime();
     const elapsedMinutes = Math.max(
       Number(att.verified_minutes || 0),
       Math.floor((Date.now() - joinedAtMs) / 60000)
     );
 
-    const newStatus = elapsedMinutes >= minRequired ? 'Present' : 'Joined (Verifying)';
+    // Check if class scheduled end time has already passed
+    const scheduledStartMs = meeting?.scheduled_start
+      ? new Date(meeting.scheduled_start).getTime()
+      : joinedAtMs;
+    const scheduledEndMs = scheduledStartMs + totalDuration * 60000;
+    const isClassEnded = Date.now() > scheduledEndMs;
+
+    let newStatus = 'Joined (Verifying)';
+    if (elapsedMinutes >= minRequired) {
+      newStatus = 'Present';
+    } else if (isClassEnded) {
+      newStatus = 'Absent';
+    }
 
     await supabase
       .from('attendance')
@@ -59,7 +80,8 @@ export async function POST(req: Request) {
   }
 }
 
-// PUT: Teacher Sync with Zoom Server Participants Report API (verifies exact Zoom call duration per student)
+// PUT: Teacher Sync with Zoom Server Participants Report API
+// Marks 'Present' if stayed >= minRequired, and marks 'Absent' if stayed < minRequired OR did not join at all
 export async function PUT(req: Request) {
   try {
     const { courseId, meetingId } = await req.json();
@@ -94,7 +116,7 @@ export async function PUT(req: Request) {
 
     const tokenData = await tokenRes.json();
 
-    // Try Past Meeting Participants endpoint (works across standard Zoom API scopes)
+    // Try Past Meeting Participants endpoint
     let participantsRes = await fetch(
       `https://api.zoom.us/v2/past_meetings/${meetingId}/participants?page_size=300`,
       {
@@ -143,7 +165,8 @@ export async function PUT(req: Request) {
       .eq('course_id', courseId);
 
     const enrolledStudents = (enrollments || []).map((e: any) => e.students).filter(Boolean);
-    let syncedCount = 0;
+    let presentCount = 0;
+    let absentCount = 0;
 
     for (const stu of enrolledStudents) {
       const idxLower = (stu.index_number || '').toLowerCase();
@@ -159,46 +182,51 @@ export async function PUT(req: Request) {
         );
       });
 
-      if (matchingLogs.length > 0) {
-        const totalSeconds = matchingLogs.reduce((sum, item) => sum + Number(item.duration || 0), 0);
-        const actualMinutes = Math.max(1, Math.round(totalSeconds / 60));
-        const finalStatus = actualMinutes >= minRequired ? 'Present' : `Left Early (${actualMinutes}m)`;
+      const totalSeconds = matchingLogs.reduce((sum, item) => sum + Number(item.duration || 0), 0);
+      const actualMinutes = matchingLogs.length > 0 ? Math.max(1, Math.round(totalSeconds / 60)) : 0;
+      const finalStatus = actualMinutes >= minRequired ? 'Present' : 'Absent';
 
-        const { data: existingLog } = await supabase
+      if (finalStatus === 'Present') {
+        presentCount++;
+      } else {
+        absentCount++;
+      }
+
+      const { data: existingLog } = await supabase
+        .from('attendance')
+        .select('id')
+        .eq('student_id', stu.id)
+        .eq('course_id', courseId)
+        .eq('meeting_id', meetingId)
+        .maybeSingle();
+
+      if (existingLog) {
+        await supabase
           .from('attendance')
-          .select('id')
-          .eq('student_id', stu.id)
-          .eq('course_id', courseId)
-          .eq('meeting_id', meetingId)
-          .maybeSingle();
-
-        if (existingLog) {
-          await supabase
-            .from('attendance')
-            .update({
-              verified_minutes: actualMinutes,
-              status: finalStatus
-            })
-            .eq('id', existingLog.id);
-        } else {
-          await supabase.from('attendance').insert([
-            {
-              student_id: stu.id,
-              course_id: courseId,
-              meeting_id: meetingId,
-              duration_minutes: meeting?.duration_minutes || 120,
-              verified_minutes: actualMinutes,
-              status: finalStatus
-            }
-          ]);
-        }
-        syncedCount++;
+          .update({
+            verified_minutes: actualMinutes,
+            status: finalStatus
+          })
+          .eq('id', existingLog.id);
+      } else {
+        await supabase.from('attendance').insert([
+          {
+            student_id: stu.id,
+            course_id: courseId,
+            meeting_id: meetingId,
+            duration_minutes: meeting?.duration_minutes || 120,
+            verified_minutes: actualMinutes,
+            status: finalStatus
+          }
+        ]);
       }
     }
 
     return NextResponse.json({
       success: true,
-      syncedCount,
+      syncedCount: presentCount + absentCount,
+      presentCount,
+      absentCount,
       totalParticipantsFound: participants.length
     });
   } catch (err: any) {
