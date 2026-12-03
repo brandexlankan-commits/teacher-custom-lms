@@ -776,9 +776,7 @@ export default function TeacherMasterDashboard() {
 
   // Zoom Meeting Creator inside Course Hub (with Date, Time & Class Note)
   const [meetingTopic, setMeetingTopic] = useState('');
-  const [meetingDate, setMeetingDate] = useState(() =>
-    new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Colombo' })
-  );
+  const [meetingDate, setMeetingDate] = useState('');
   const [meetingTime, setMeetingTime] = useState('08:30');
   const [meetingDescription, setMeetingDescription] = useState('');
   const [meetingDuration, setMeetingDuration] = useState('120');
