@@ -3,7 +3,15 @@ import { supabase } from '@/lib/supabase';
 
 export async function POST(req: Request) {
   try {
-    const { topic, duration, courseId, minAttendanceMinutes } = await req.json();
+    const {
+      topic,
+      duration,
+      courseId,
+      minAttendanceMinutes,
+      scheduledDate,
+      scheduledTime,
+      description
+    } = await req.json();
 
     // 1. Fetch Zoom Credentials from Database
     const { data: creds } = await supabase
@@ -49,8 +57,19 @@ export async function POST(req: Request) {
     const parsedDuration = Number(duration) || 120;
     const parsedMinAttendance = Math.min(parsedDuration, Math.max(1, Number(minAttendanceMinutes) || 30));
 
-    // Set start_time 5 minutes ahead in UTC ISO format so Zoom treats it as a scheduled upcoming meeting (not pre-started)
-    const scheduledStartTime = new Date(Date.now() + 5 * 60 * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+    // Build Sri Lanka (+05:30) Scheduled Start Time if provided, otherwise 5 mins ahead
+    let startDateObj: Date;
+    if (scheduledDate && scheduledTime) {
+      startDateObj = new Date(`${scheduledDate}T${scheduledTime}:00+05:30`);
+      if (isNaN(startDateObj.getTime())) {
+        startDateObj = new Date(Date.now() + 5 * 60 * 1000);
+      }
+    } else {
+      startDateObj = new Date(Date.now() + 5 * 60 * 1000);
+    }
+
+    const zoomStartTimeIso = startDateObj.toISOString().replace(/\.\d{3}Z$/, 'Z');
+    const cleanDescription = (description || '').trim();
 
     // 3. Create Zoom Live Meeting with Registration (approval_type: 0) + Waiting Room + Strict Host-Start Lock
     let registrationEnabled = true;
@@ -62,8 +81,9 @@ export async function POST(req: Request) {
       },
       body: JSON.stringify({
         topic: topic || 'Live Class Session',
+        agenda: cleanDescription || undefined,
         type: 2,
-        start_time: scheduledStartTime,
+        start_time: zoomStartTimeIso,
         timezone: 'Asia/Colombo',
         duration: parsedDuration,
         settings: {
@@ -73,7 +93,7 @@ export async function POST(req: Request) {
           jbh_time: 0,
           mute_upon_entry: true,
           waiting_room: true,
-          approval_type: 0, // Auto-approve unique per-student registrants
+          approval_type: 0,
           registration_type: 1,
           registrants_email_notification: false,
           allow_multiple_devices: false
@@ -83,7 +103,7 @@ export async function POST(req: Request) {
 
     let meetingData = await meetingRes.json();
 
-    // Fallback for Basic/Free Zoom accounts where registration (approval_type: 0) is restricted by Zoom
+    // Fallback for Basic/Free Zoom accounts
     if (!meetingRes.ok) {
       registrationEnabled = false;
       meetingRes = await fetch('https://api.zoom.us/v2/users/me/meetings', {
@@ -94,8 +114,9 @@ export async function POST(req: Request) {
         },
         body: JSON.stringify({
           topic: topic || 'Live Class Session',
+          agenda: cleanDescription || undefined,
           type: 2,
-          start_time: scheduledStartTime,
+          start_time: zoomStartTimeIso,
           timezone: 'Asia/Colombo',
           duration: parsedDuration,
           settings: {
@@ -126,6 +147,8 @@ export async function POST(req: Request) {
         {
           course_id: courseId,
           topic: topic || 'Live Class Session',
+          scheduled_start: startDateObj.toISOString(),
+          description: cleanDescription || null,
           duration_minutes: parsedDuration,
           min_attendance_minutes: parsedMinAttendance,
           registration_enabled: registrationEnabled,
@@ -152,6 +175,7 @@ export async function POST(req: Request) {
       password: meetingData.password || '',
       joinUrl: meetingData.join_url,
       startUrl: meetingData.start_url,
+      scheduledStart: startDateObj.toISOString(),
       registrationEnabled
     });
   } catch (error: any) {

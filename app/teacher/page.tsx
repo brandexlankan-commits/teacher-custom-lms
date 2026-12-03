@@ -103,6 +103,10 @@ const UI_TEXT = {
     createZoomMeetingTitle: 'Create Protected Zoom Meeting',
     classTopic: 'Class Topic',
     classTopicPlaceholder: 'e.g. Unit 05 Discussion',
+    classDateLabel: 'Class Date (Sri Lanka)',
+    startTimeLabel: 'Start Time',
+    classNoteLabel: 'Class Note / Instructions for Students (Optional)',
+    classNotePlaceholder: 'e.g. Please have the 2024 Past Paper Tute ready before joining.',
     totalDurationMins: 'Total Duration (Minutes)',
     minAttendanceStay: 'Min. Attendance Stay (Mins)',
     zoomSecurityNote: (mins: string) =>
@@ -412,6 +416,10 @@ const UI_TEXT = {
     createZoomMeetingTitle: 'பாதுகாக்கப்பட்ட Zoom வகுப்பை உருவாக்கு',
     classTopic: 'வகுப்புத் தலைப்பு',
     classTopicPlaceholder: 'உதா: அலகு 05 கலந்துரையாடல்',
+    classDateLabel: 'வகுப்பு திகதி (இலங்கை நேரம்)',
+    startTimeLabel: 'ஆரம்ப நேரம்',
+    classNoteLabel: 'மாணவர்களுக்கான குறிப்பு / அறிவுறுத்தல் (விரும்பினால்)',
+    classNotePlaceholder: 'உதா: வகுப்பிற்கு முன் 2024 கடந்தகால வினாத்தாளைத் தயாராக வைத்திருக்கவும்.',
     totalDurationMins: 'மொத்த நேரம் (நிமிடங்கள்)',
     minAttendanceStay: 'குறைந்தபட்ச வருகை நேரம் (நிமிடங்கள்)',
     zoomSecurityNote: (mins: string) =>
@@ -766,8 +774,13 @@ export default function TeacherMasterDashboard() {
   const [scoreInputs, setScoreInputs] = useState<Record<string, string>>({});
   const [savingFeedbackId, setSavingFeedbackId] = useState<string | null>(null);
 
-  // Zoom Meeting Creator inside Course Hub
+  // Zoom Meeting Creator inside Course Hub (with Date, Time & Class Note)
   const [meetingTopic, setMeetingTopic] = useState('');
+  const [meetingDate, setMeetingDate] = useState(() =>
+    new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Colombo' })
+  );
+  const [meetingTime, setMeetingTime] = useState('08:30');
+  const [meetingDescription, setMeetingDescription] = useState('');
   const [meetingDuration, setMeetingDuration] = useState('120');
   const [minAttendanceMins, setMinAttendanceMins] = useState('30');
   const [isCreatingMeeting, setIsCreatingMeeting] = useState(false);
@@ -897,6 +910,7 @@ export default function TeacherMasterDashboard() {
     const info = getColomboDateInfo();
     setDateInfo(info);
     setManualPayMonth(info.currentMonth);
+    setMeetingDate(info.todayStr);
 
     const savedAuth = localStorage.getItem('lms_teacher_session');
     if (savedAuth === 'authenticated') {
@@ -1138,6 +1152,7 @@ export default function TeacherMasterDashboard() {
   const openCourseManager = async (course: any) => {
     setSelectedCourse(course);
     setMeetingTopic(course.title + ' - Live Class');
+    setMeetingDescription('');
     setEnrollClassSelections({ [course.id]: 'full' });
     await loadCourseDetails(course.id);
   };
@@ -1831,6 +1846,9 @@ export default function TeacherMasterDashboard() {
           topic: meetingTopic || selectedCourse.title,
           duration: Number(meetingDuration) || 120,
           minAttendanceMinutes: Number(minAttendanceMins) || 30,
+          scheduledDate: meetingDate,
+          scheduledTime: meetingTime,
+          description: meetingDescription.trim(),
           courseId: selectedCourse.id
         })
       });
@@ -1838,6 +1856,7 @@ export default function TeacherMasterDashboard() {
       const resData = await res.json();
       if (!res.ok) throw new Error(resData.error || 'Failed to create meeting');
 
+      setMeetingDescription('');
       await loadCourseDetails(selectedCourse.id);
       alert(t.zoomCreatedAlert);
     } catch (err: any) {
@@ -1883,17 +1902,45 @@ export default function TeacherMasterDashboard() {
     if (!activeMeeting || !selectedCourse) return;
     const portalUrl =
       typeof window !== 'undefined' ? window.location.origin : 'https://sciencehubjaffna.com';
+
+    let scheduleLinesEn = '';
+    let scheduleLinesTa = '';
+    if (activeMeeting.scheduled_start) {
+      const dateStr = new Date(activeMeeting.scheduled_start).toLocaleDateString('en-US', {
+        timeZone: 'Asia/Colombo',
+        weekday: 'short',
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric'
+      });
+      const timeStr = new Date(activeMeeting.scheduled_start).toLocaleTimeString('en-US', {
+        timeZone: 'Asia/Colombo',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      });
+      scheduleLinesEn = `📅 Date: ${dateStr}\n⏰ Time: ${timeStr} (SL Time)\n`;
+      scheduleLinesTa = `📅 திகதி: ${dateStr}\n⏰ நேரம்: ${timeStr} (SL Time)\n`;
+    }
+
+    const noteLineEn = activeMeeting.description ? `📝 Note: ${activeMeeting.description}\n` : '';
+    const noteLineTa = activeMeeting.description ? `📝 குறிப்பு: ${activeMeeting.description}\n` : '';
+
     const msg = lang === 'ta'
       ? `📢 *Science Hub - Jaffna | ${selectedCourse.title} - நேரடி Zoom வகுப்பு*\n\n` +
         `📌 தலைப்பு: ${activeMeeting.topic}\n` +
-        `⏱️ கால அளவு: ${activeMeeting.duration_minutes} நிமிடங்கள்\n\n` +
-        `🔐 *பாதுகாக்கப்பட்ட LMS வகுப்பு நுழைவு:*\n` +
+        scheduleLinesTa +
+        `⏱️ கால அளவு: ${activeMeeting.duration_minutes} நிமிடங்கள்\n` +
+        noteLineTa +
+        `\n🔐 *பாதுகாக்கப்பட்ட LMS வகுப்பு நுழைவு:*\n` +
         `உங்கள் மாணவர் தளத்தில் உள்நுழைந்து *"Join Live Class"* என்பதைக் கிளிக் செய்து இணையவும்:\n${portalUrl}\n\n` +
         `⚠️ குறிப்பு: பாதுகாப்பிற்காக நேரடி இணைப்புகள் முடக்கப்பட்டுள்ளன. வருகை பதிவு செய்ய குறைந்தது ${activeMeeting.min_attendance_minutes || 30} நிமிடங்கள் வகுப்பில் இருக்க வேண்டும்.`
       : `📢 *Science Hub - Jaffna | ${selectedCourse.title} - Live Zoom Class*\n\n` +
         `📌 Topic: ${activeMeeting.topic}\n` +
-        `⏱️ Duration: ${activeMeeting.duration_minutes} Minutes\n\n` +
-        `🔐 *Protected LMS Class Entry:*\n` +
+        scheduleLinesEn +
+        `⏱️ Duration: ${activeMeeting.duration_minutes} Minutes\n` +
+        noteLineEn +
+        `\n🔐 *Protected LMS Class Entry:*\n` +
         `Log in to your Student Portal and click *"Join Live Class"* to enter:\n${portalUrl}\n\n` +
         `⚠️ Note: Direct links are disabled for security. You must stay at least ${activeMeeting.min_attendance_minutes || 30} mins for attendance to be marked.`;
 
@@ -2448,6 +2495,7 @@ export default function TeacherMasterDashboard() {
   });
 
   const activePhysicalCourseObj = courses.find((c) => String(c.id) === String(selectedPhysicalCourseId)) || courses[0] || null;
+
   // ================= AUTHENTICATED TEACHER DASHBOARD =================
   return (
     <div className="min-h-screen bg-[#070b14] text-white font-sans selection:bg-purple-500 selection:text-white">
@@ -3090,6 +3138,30 @@ export default function TeacherMasterDashboard() {
                         placeholder={t.classTopicPlaceholder} className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
                       />
                     </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-[11px] text-slate-300 font-semibold mb-1 block">{t.classDateLabel}</label>
+                        <input
+                          type="date"
+                          value={meetingDate}
+                          onChange={(e) => setMeetingDate(e.target.value)}
+                          className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
+                          required
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] text-slate-300 font-semibold mb-1 block">{t.startTimeLabel}</label>
+                        <input
+                          type="time"
+                          value={meetingTime}
+                          onChange={(e) => setMeetingTime(e.target.value)}
+                          className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
+                          required
+                        />
+                      </div>
+                    </div>
+
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="text-[11px] text-slate-300 font-semibold mb-1 block">{t.totalDurationMins}</label>
@@ -3106,6 +3178,18 @@ export default function TeacherMasterDashboard() {
                         />
                       </div>
                     </div>
+
+                    <div>
+                      <label className="text-[11px] text-slate-300 font-semibold mb-1 block">{t.classNoteLabel}</label>
+                      <input
+                        type="text"
+                        value={meetingDescription}
+                        onChange={(e) => setMeetingDescription(e.target.value)}
+                        placeholder={t.classNotePlaceholder}
+                        className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
+                      />
+                    </div>
+
                     <p className="text-[11px] text-slate-400 leading-relaxed">
                       {t.zoomSecurityNote(minAttendanceMins)}
                     </p>
@@ -3136,6 +3220,34 @@ export default function TeacherMasterDashboard() {
                             </span>
                           </div>
                           <h4 className="text-sm font-bold text-white">{activeMeeting.topic}</h4>
+
+                          {activeMeeting.scheduled_start && (
+                            <p className="text-xs font-semibold text-amber-300 pt-0.5">
+                              📅{' '}
+                              {new Date(activeMeeting.scheduled_start).toLocaleDateString('en-US', {
+                                timeZone: 'Asia/Colombo',
+                                weekday: 'short',
+                                year: 'numeric',
+                                month: 'short',
+                                day: 'numeric'
+                              })}{' '}
+                              • ⏰{' '}
+                              {new Date(activeMeeting.scheduled_start).toLocaleTimeString('en-US', {
+                                timeZone: 'Asia/Colombo',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                                hour12: true
+                              })}{' '}
+                              (SL Time)
+                            </p>
+                          )}
+
+                          {activeMeeting.description && (
+                            <p className="text-[11px] text-slate-300 bg-[#070b14]/80 px-3 py-2 rounded-xl border border-slate-800">
+                              📝 {activeMeeting.description}
+                            </p>
+                          )}
+
                           <div className="flex gap-4 pt-1 font-mono text-xs text-slate-300">
                             <span>ID: <strong className="text-white">{activeMeeting.meeting_id || 'N/A'}</strong></span>
                             <span>{t.passLabel}: <strong className="text-emerald-400">{activeMeeting.password || 'None'}</strong></span>

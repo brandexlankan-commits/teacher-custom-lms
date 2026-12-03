@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { 
-  Video, BookOpen, Clock, 
+  Video, BookOpen, Clock, Calendar,
   HelpCircle, CheckCircle2, XCircle, Award, 
   Download, ShieldCheck, PlaySquare, 
   Lock, X, CreditCard, AlertCircle, LogOut, KeyRound, Smartphone, Upload, Loader2,
@@ -1671,21 +1671,78 @@ export default function StudentPortal() {
 
             {/* LIVE ZOOM CLASS SECTION */}
             <div className="bg-[#0c1322] border border-slate-800/80 p-6 rounded-3xl space-y-4 shadow-xl">
-              <div className="flex items-start justify-between">
-                <div className="space-y-1">
+              <div className="flex items-start justify-between gap-4">
+                <div className="space-y-1.5">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-blue-400">
                     {currentCourse.grade} • {currentCourse.class_type}
                   </span>
                   <h2 className="text-lg font-bold text-white">
                     {activeMeeting ? activeMeeting.topic : currentCourse.title}
                   </h2>
-                  <p className="text-xs text-slate-400">
+
+                  {/* Scheduled Date, Time & Live Status Badge */}
+                  {activeMeeting?.scheduled_start && (() => {
+                    const startMs = new Date(activeMeeting.scheduled_start).getTime();
+                    const endMs = startMs + (activeMeeting.duration_minutes || 120) * 60000;
+                    const nowMs = Date.now();
+                    const diffMins = Math.round((startMs - nowMs) / 60000);
+
+                    const formattedDate = new Date(activeMeeting.scheduled_start).toLocaleDateString(
+                      lang === 'ta' ? 'ta-LK' : 'en-US',
+                      { timeZone: 'Asia/Colombo', weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }
+                    );
+                    const formattedTime = new Date(activeMeeting.scheduled_start).toLocaleTimeString('en-US', {
+                      timeZone: 'Asia/Colombo',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      hour12: true
+                    });
+
+                    let statusBadge = null;
+                    if (nowMs >= startMs && nowMs <= endMs) {
+                      statusBadge = (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-500/20 border border-red-500/40 text-red-300 text-[10px] font-bold animate-pulse">
+                          <span className="w-1.5 h-1.5 rounded-full bg-red-400"></span>
+                          {lang === 'ta' ? 'நேரலை வகுப்பு நடைபெறுகிறது' : 'LIVE NOW'}
+                        </span>
+                      );
+                    } else if (diffMins > 0 && diffMins <= 1440) {
+                      const hrs = Math.floor(diffMins / 60);
+                      const mins = diffMins % 60;
+                      const timeStr = hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`;
+                      statusBadge = (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-bold">
+                          {lang === 'ta' ? `இன்னும் ${timeStr} இல் ஆரம்பம்` : `Starts in ${timeStr}`}
+                        </span>
+                      );
+                    }
+
+                    return (
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-blue-500/10 border border-blue-500/25 text-blue-300 text-xs font-bold">
+                          <Calendar className="w-3.5 h-3.5 text-blue-400" />
+                          <span>{formattedDate} • {formattedTime} (SL Time)</span>
+                        </span>
+                        {statusBadge}
+                      </div>
+                    );
+                  })()}
+
+                  <p className="text-xs text-slate-400 pt-0.5">
                     {activeMeeting 
                       ? `${t.scheduledDurationPrefix} ${activeMeeting.duration_minutes} ${t.minsUnit} • ${t.minStayRequiredPrefix} ${minRequiredMinutes} ${t.minsUnit}.`
                       : t.zoomReadyHint}
                   </p>
+
+                  {/* Teacher Class Note / Instructions */}
+                  {activeMeeting?.description && (
+                    <div className="mt-2 p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-200 text-xs flex items-start gap-2">
+                      <AlertCircle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
+                      <span>{activeMeeting.description}</span>
+                    </div>
+                  )}
                 </div>
-                <div className="w-10 h-10 rounded-2xl bg-blue-500/10 text-blue-400 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-2xl bg-blue-500/10 text-blue-400 flex items-center justify-center flex-shrink-0">
                   <Video className="w-5 h-5" />
                 </div>
               </div>
