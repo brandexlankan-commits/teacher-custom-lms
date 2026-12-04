@@ -41,7 +41,7 @@ const TEXT = {
     searchPh: 'Search by name or ID...',
     noStudents: 'No physical students registered in this class yet.',
     selectPromptTitle: 'Select a Physical Student',
-    selectPromptDesc: 'Click on a student from the left list to view/edit individual attendance, enter exam marks, and send their Visual Progress Report.',
+    selectPromptDesc: 'Click on a student from the left list to enter exam/paper marks, view attendance logs, and send their Visual Progress Report.',
     previewReportBtn: 'Preview Report',
     downloadPdfBtn: 'Print / Save PDF',
     sendWhatsappBtn: 'Send via WhatsApp',
@@ -73,30 +73,26 @@ const TEXT = {
     noUnmarkedLeft: 'All students in this class already have an attendance record for this date!',
     camNotSupported: 'Live camera QR scanning is supported on Chrome/Android/Edge browsers. On iPhone/Mac Safari, you can use the Quick ID box or a USB QR scanner.',
 
-    // Attendance Form & List
-    attSectionTitle: 'Individual Attendance Entry',
-    attDate: 'Class Date',
-    attTopic: 'Lesson / Class Topic',
-    attTopicPh: 'e.g. Mechanics - Paper Discussion',
-    attStatus: 'Status',
+    // Attendance History (Read/Delete only)
+    attHistoryTitle: 'Recorded Attendance Logs',
+    noAttLogs: 'No attendance recorded yet.',
     present: 'Present',
     absent: 'Absent',
-    saveAttBtn: 'Save Attendance',
-    attHistoryTitle: 'Recorded Attendance Logs',
-    noAttLogs: 'No manual attendance recorded yet.',
 
     // Marks Form & List
-    marksSectionTitle: 'Manual Exam / Paper Marks Entry',
-    examTitle: 'Exam / Paper Title',
-    examTitlePh: 'e.g. Term 01 Paper / Unit Test 03',
+    marksSectionTitle: 'Exam & Past Paper Marks Entry',
+    marksSectionDesc: 'Enter exam or past paper scores along with personalized teacher remarks for the Parent Report.',
+    examTitle: 'Exam / Past Paper Title',
+    examTitlePh: 'e.g. Term 01 Paper / Past Paper 2024 / Unit Test 03',
     examDate: 'Exam Date',
     marksObtained: 'Marks Obtained',
     totalMarks: 'Total Marks',
     teacherRemark: 'Teacher Remark (Shown in Parent Report)',
-    teacherRemarkPh: 'e.g. Very good improvement in structured questions.',
-    saveMarksBtn: 'Save Exam Marks',
-    marksHistoryTitle: 'Recorded Exam & Paper Marks',
-    noMarksLogs: 'No exam marks recorded yet.',
+    teacherRemarkPh: 'e.g. Very good improvement in structured questions. Focus more on MCQ timing.',
+    saveMarksBtn: 'Save Exam / Paper Marks',
+    savingMarksBtn: 'Saving Marks...',
+    marksHistoryTitle: 'Recorded Exam & Past Paper Marks',
+    noMarksLogs: 'No exam or past paper marks recorded yet.',
 
     confirmDeleteStudent: (name: string) => `Delete physical student "${name}" and all their attendance & marks?`,
     allowPopups: 'Please allow pop-ups in your browser to download/print the PDF report.',
@@ -156,7 +152,7 @@ const TEXT = {
     searchPh: 'பெயர் அல்லது ஐடி மூலம் தேடு...',
     noStudents: 'இந்த வகுப்பில் இதுவரை மாணவர்கள் எவரும் பதிவு செய்யப்படவில்லை.',
     selectPromptTitle: 'ஒரு மாணவரைத் தேர்ந்தெடுக்கவும்',
-    selectPromptDesc: 'வருகை, பரீட்சைப் புள்ளிகள் மற்றும் பெற்றோர் அறிக்கையை அனுப்ப இடதுபுறப் பட்டியலில் உள்ள மாணவரைக் கிளிக் செய்யவும்.',
+    selectPromptDesc: 'பரீட்சைப் புள்ளிகள், வருகை விபரங்கள் மற்றும் பெற்றோர் அறிக்கையை அனுப்ப இடதுபுறப் பட்டியலில் உள்ள மாணவரைக் கிளிக் செய்யவும்.',
     previewReportBtn: 'அறிக்கையைப் பார்',
     downloadPdfBtn: 'PDF அச்சிடு / சேமி',
     sendWhatsappBtn: 'WhatsApp இல் அனுப்பு',
@@ -188,29 +184,25 @@ const TEXT = {
     noUnmarkedLeft: 'இந்த வகுப்பில் உள்ள அனைத்து மாணவர்களுக்கும் இன்றைய வருகை ஏற்கனவே பதிவு செய்யப்பட்டுள்ளது!',
     camNotSupported: 'கெமரா QR ஸ்கேனர் Chrome/Android உலாவிகளில் நேரடியாக இயங்கும். மற்ற சாதனங்களில் Quick ID உள்ளீட்டைப் பயன்படுத்தலாம்.',
 
-    // Attendance Form & List
-    attSectionTitle: 'தனிப்பட்ட வருகைப் பதிவு',
-    attDate: 'வகுப்புத் திகதி',
-    attTopic: 'பாடம் / வகுப்புத் தலைப்பு',
-    attTopicPh: 'உதா: பொறியியல் - வினாத்தாள் கலந்துரையாடல்',
-    attStatus: 'நிலை',
-    present: 'சமூகம் (Present)',
-    absent: 'சமூகமில்லை (Absent)',
-    saveAttBtn: 'வருகையைச் சேமி',
+    // Attendance History
     attHistoryTitle: 'பதிவு செய்யப்பட்ட வருகை விபரம்',
     noAttLogs: 'இதுவரை வருகைப் பதிவுகள் எதுவும் இல்லை.',
+    present: 'சமூகம் (Present)',
+    absent: 'சமூகமில்லை (Absent)',
 
     // Marks Form & List
-    marksSectionTitle: 'பரீட்சை / வினாத்தாள் புள்ளிகள் உள்ளீடு',
+    marksSectionTitle: 'பரீட்சை & கடந்தகால வினாத்தாள் புள்ளிகள் உள்ளீடு',
+    marksSectionDesc: 'பெற்றோர் அறிக்கையில் இடம்பெற வேண்டிய பரீட்சைப் புள்ளிகள் மற்றும் ஆசிரியர் கருத்துக்களை உள்ளிடவும்.',
     examTitle: 'பரீட்சை / வினாத்தாள் தலைப்பு',
-    examTitlePh: 'உதா: தவணை 01 பரீட்சை / அலகுப் பரீட்சை 03',
+    examTitlePh: 'உதா: தவணை 01 பரீட்சை / கடந்தகால வினாத்தாள் 2024',
     examDate: 'பரீட்சைத் திகதி',
     marksObtained: 'பெற்ற புள்ளிகள்',
     totalMarks: 'மொத்தப் புள்ளிகள்',
     teacherRemark: 'ஆசிரியர் கருத்து (பெற்றோர் அறிக்கையில் இடம்பெறும்)',
     teacherRemarkPh: 'உதா: கட்டமைப்பு வினாக்களில் நல்ல முன்னேற்றம்.',
-    saveMarksBtn: 'புள்ளிகளைச் சேமி',
-    marksHistoryTitle: 'பதிவு செய்யப்பட்ட பரீட்சைப் புள்ளிகள்',
+    saveMarksBtn: 'பரீட்சைப் புள்ளிகளைச் சேமி',
+    savingMarksBtn: 'சேமிக்கப்படுகிறது...',
+    marksHistoryTitle: 'பதிவு செய்யப்பட்ட பரீட்சை & வினாத்தாள் புள்ளிகள்',
     noMarksLogs: 'இதுவரை பரீட்சைப் புள்ளிகள் எதுவும் இல்லை.',
 
     confirmDeleteStudent: (name: string) => `"${name}" என்ற மாணவரையும் அவரது அனைத்து வருகை மற்றும் புள்ளிகளையும் நீக்க விரும்புகிறீர்களா?`,
@@ -323,12 +315,6 @@ export default function PhysicalClassTab({
   const [marksLogs, setMarksLogs] = useState<any[]>([]);
   const [loadingRecords, setLoadingRecords] = useState(false);
 
-  // Add Attendance Form
-  const [attDate, setAttDate] = useState(todayIso);
-  const [attTopic, setAttTopic] = useState('');
-  const [attStatus, setAttStatus] = useState<'Present' | 'Absent'>('Present');
-  const [isSavingAtt, setIsSavingAtt] = useState(false);
-
   // Add Marks Form
   const [examTitle, setExamTitle] = useState('');
   const [examDate, setExamDate] = useState(todayIso);
@@ -424,7 +410,6 @@ export default function PhysicalClassTab({
     }
 
     const lower = clean.toLowerCase();
-    // Exact match on index_number or suffix digits match (e.g. typing "101" matches "PHY-101")
     const matchedStudent =
       students.find((s) => s.index_number?.toLowerCase() === lower) ||
       students.find((s) => s.index_number?.toLowerCase().endsWith(`-${lower}`)) ||
@@ -749,34 +734,6 @@ export default function PhysicalClassTab({
       }
       if (onRefreshCourse) await onRefreshCourse();
     }
-  };
-
-  const handleSaveAttendance = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedStudent || !attTopic.trim() || !attDate) return;
-    setIsSavingAtt(true);
-
-    const { data, error } = await supabase
-      .from('physical_attendance')
-      .insert([{
-        student_id: selectedStudent.id,
-        class_topic: attTopic.trim(),
-        attendance_date: attDate,
-        status: attStatus
-      }])
-      .select()
-      .single();
-
-    if (!error && data) {
-      setAttendanceLogs((prev) => [data, ...prev]);
-      if (attDate === sessionDate) {
-        setTodayMarkedIds((prev) => new Set(prev).add(selectedStudent.id));
-      }
-      setAttTopic('');
-    } else {
-      alert('Error saving attendance: ' + (error?.message || 'Unknown error'));
-    }
-    setIsSavingAtt(false);
   };
 
   const handleDeleteAttendance = async (id: string) => {
@@ -1150,6 +1107,12 @@ export default function PhysicalClassTab({
 
   const analytics = selectedStudent ? getAnalytics() : null;
 
+  // Live percentage preview while typing marks
+  const livePct =
+    marksObtained !== '' && Number(totalMarks) > 0
+      ? Math.round((Number(marksObtained) / Number(totalMarks)) * 100)
+      : null;
+
   return (
     <div className="space-y-6">
       {/* Header Banner */}
@@ -1444,7 +1407,7 @@ export default function PhysicalClassTab({
           </div>
         </div>
 
-        {/* RIGHT COLUMN: Manual Attendance, Marks & WhatsApp Visual Report Sharing */}
+        {/* RIGHT COLUMN: Full-Width Exam / Past Paper Marks Entry & Reports */}
         <div className="lg:col-span-2">
           {!selectedStudent ? (
             <div className="bg-[#0c1322] border border-dashed border-slate-800 rounded-3xl p-12 text-center space-y-3 h-full flex flex-col items-center justify-center">
@@ -1531,71 +1494,185 @@ export default function PhysicalClassTab({
                   <Loader2 className="w-5 h-5 animate-spin" />
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {/* Manual Attendance Card */}
-                  <div className="bg-[#0c1322] border border-slate-800/80 p-5 rounded-3xl space-y-4 shadow-xl">
-                    <h4 className="font-bold text-xs text-white flex items-center gap-2">
-                      <Calendar className="w-4 h-4 text-blue-400" /> {t.attSectionTitle}
-                    </h4>
+                <div className="space-y-6">
+                  {/* FULL-WIDTH EXAM & PAST PAPER MARKS ENTRY CARD */}
+                  <div className="bg-[#0c1322] border border-amber-500/25 p-6 rounded-3xl space-y-5 shadow-xl">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800/80 pb-4">
+                      <div>
+                        <h4 className="font-black text-sm text-white flex items-center gap-2">
+                          <Award className="w-4 h-4 text-amber-400" />
+                          <span>{t.marksSectionTitle}</span>
+                        </h4>
+                        <p className="text-[11px] text-slate-400 mt-0.5">{t.marksSectionDesc}</p>
+                      </div>
 
-                    <form onSubmit={handleSaveAttendance} className="space-y-3">
-                      <div className="grid grid-cols-2 gap-2">
-                        <div>
-                          <label className="text-[10px] text-slate-400 block mb-1">{t.attDate}</label>
+                      {livePct !== null && (
+                        <span
+                          className={`self-start sm:self-center text-xs font-black px-3 py-1 rounded-xl border ${
+                            livePct >= 75
+                              ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
+                              : livePct >= 50
+                              ? 'bg-blue-500/15 border-blue-500/30 text-blue-400'
+                              : 'bg-amber-500/15 border-amber-500/30 text-amber-400'
+                          }`}
+                        >
+                          Score: {livePct}%
+                        </span>
+                      )}
+                    </div>
+
+                    <form onSubmit={handleSaveMarks} className="space-y-4">
+                      <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5">
+                        <div className="md:col-span-5">
+                          <label className="text-[11px] font-semibold text-slate-300 block mb-1.5">{t.examTitle}</label>
                           <input
-                            type="date"
-                            value={attDate}
-                            onChange={(e) => setAttDate(e.target.value)}
-                            className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                            type="text"
+                            placeholder={t.examTitlePh}
+                            value={examTitle}
+                            onChange={(e) => setExamTitle(e.target.value)}
+                            className="w-full bg-[#070b14] border border-slate-700 focus:border-amber-500/60 outline-none rounded-xl px-3.5 py-2.5 text-xs text-white"
                             required
                           />
                         </div>
-                        <div>
-                          <label className="text-[10px] text-slate-400 block mb-1">{t.attStatus}</label>
-                          <select
-                            value={attStatus}
-                            onChange={(e) => setAttStatus(e.target.value as 'Present' | 'Absent')}
-                            className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
-                          >
-                            <option value="Present">{t.present}</option>
-                            <option value="Absent">{t.absent}</option>
-                          </select>
+
+                        <div className="md:col-span-3">
+                          <label className="text-[11px] font-semibold text-slate-300 block mb-1.5">{t.examDate}</label>
+                          <input
+                            type="date"
+                            value={examDate}
+                            onChange={(e) => setExamDate(e.target.value)}
+                            className="w-full bg-[#070b14] border border-slate-700 focus:border-amber-500/60 outline-none rounded-xl px-3 py-2.5 text-xs text-white"
+                            required
+                          />
+                        </div>
+
+                        <div className="md:col-span-2">
+                          <label className="text-[11px] font-bold text-emerald-400 block mb-1.5">{t.marksObtained}</label>
+                          <input
+                            type="number"
+                            step="any"
+                            placeholder="82"
+                            value={marksObtained}
+                            onChange={(e) => setMarksObtained(e.target.value)}
+                            className="w-full bg-[#070b14] border border-emerald-500/50 focus:border-emerald-400 outline-none rounded-xl px-3 py-2.5 text-xs text-white font-bold"
+                            required
+                          />
+                        </div>
+
+                        <div className="md:col-span-2">
+                          <label className="text-[11px] font-semibold text-slate-300 block mb-1.5">{t.totalMarks}</label>
+                          <input
+                            type="number"
+                            step="any"
+                            placeholder="100"
+                            value={totalMarks}
+                            onChange={(e) => setTotalMarks(e.target.value)}
+                            className="w-full bg-[#070b14] border border-slate-700 focus:border-amber-500/60 outline-none rounded-xl px-3 py-2.5 text-xs text-white"
+                            required
+                          />
                         </div>
                       </div>
 
-                      <div>
-                        <label className="text-[10px] text-slate-400 block mb-1">{t.attTopic}</label>
-                        <input
-                          type="text"
-                          placeholder={t.attTopicPh}
-                          value={attTopic}
-                          onChange={(e) => setAttTopic(e.target.value)}
-                          className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
-                          required
-                        />
-                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end">
+                        <div className="md:col-span-8">
+                          <label className="text-[11px] font-semibold text-slate-300 block mb-1.5">{t.teacherRemark}</label>
+                          <input
+                            type="text"
+                            placeholder={t.teacherRemarkPh}
+                            value={teacherRemark}
+                            onChange={(e) => setTeacherRemark(e.target.value)}
+                            className="w-full bg-[#070b14] border border-slate-700 focus:border-amber-500/60 outline-none rounded-xl px-3.5 py-2.5 text-xs text-white"
+                          />
+                        </div>
 
-                      <button
-                        type="submit"
-                        disabled={isSavingAtt}
-                        className="w-full py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs rounded-xl transition cursor-pointer disabled:opacity-50"
-                      >
-                        {t.saveAttBtn}
-                      </button>
+                        <div className="md:col-span-4">
+                          <button
+                            type="submit"
+                            disabled={isSavingMarks}
+                            className="w-full py-2.5 px-5 bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs rounded-xl transition cursor-pointer disabled:opacity-50 shadow-lg shadow-amber-600/20"
+                          >
+                            {isSavingMarks ? t.savingMarksBtn : t.saveMarksBtn}
+                          </button>
+                        </div>
+                      </div>
                     </form>
 
-                    <div className="pt-2 border-t border-slate-800 space-y-2 max-h-60 overflow-y-auto">
-                      <span className="text-[10px] font-bold text-slate-400 block">{t.attHistoryTitle}</span>
-                      {attendanceLogs.length === 0 ? (
-                        <p className="text-[11px] text-slate-500">{t.noAttLogs}</p>
+                    {/* Recorded Exam & Past Paper Marks List */}
+                    <div className="pt-4 border-t border-slate-800 space-y-2.5">
+                      <span className="text-[11px] font-bold text-slate-300 block">
+                        {t.marksHistoryTitle} ({marksLogs.length})
+                      </span>
+
+                      {marksLogs.length === 0 ? (
+                        <p className="text-xs text-slate-500 py-3">{t.noMarksLogs}</p>
                       ) : (
-                        attendanceLogs.map((a) => (
-                          <div key={a.id} className="p-2.5 rounded-xl bg-[#070b14] border border-slate-800 flex items-center justify-between gap-2 text-xs">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
+                          {marksLogs.map((m) => {
+                            const tot = Number(m.total_marks || 100);
+                            const pct = tot > 0 ? Math.round((Number(m.marks_obtained || 0) / tot) * 100) : 0;
+                            return (
+                              <div
+                                key={m.id}
+                                className="p-3.5 rounded-2xl bg-[#070b14] border border-slate-800 hover:border-slate-700 flex items-start justify-between gap-3 text-xs"
+                              >
+                                <div className="min-w-0 space-y-1">
+                                  <p className="font-bold text-white truncate">{m.exam_title}</p>
+                                  <span className="text-[10px] font-mono text-slate-500 block">{m.exam_date}</span>
+                                  {m.teacher_remark && (
+                                    <p className="text-[11px] text-blue-300 line-clamp-2">{m.teacher_remark}</p>
+                                  )}
+                                </div>
+                                <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
+                                  <span
+                                    className={`text-[11px] font-mono font-black px-2.5 py-0.5 rounded-lg ${
+                                      pct >= 75
+                                        ? 'text-emerald-400 bg-emerald-500/10'
+                                        : pct >= 50
+                                        ? 'text-blue-400 bg-blue-500/10'
+                                        : 'text-amber-400 bg-amber-500/10'
+                                    }`}
+                                  >
+                                    {m.marks_obtained}/{m.total_marks} ({pct}%)
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteMarks(m.id)}
+                                    className="p-1 text-slate-500 hover:text-red-400 cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* COMPACT RECORDED ATTENDANCE LOGS (View / Delete only) */}
+                  <div className="bg-[#0c1322] border border-slate-800/80 p-5 rounded-3xl space-y-3 shadow-xl">
+                    <h4 className="font-bold text-xs text-slate-300 flex items-center gap-2">
+                      <Calendar className="w-4 h-4 text-blue-400" />
+                      <span>
+                        {t.attHistoryTitle} ({attendanceLogs.length})
+                      </span>
+                    </h4>
+
+                    {attendanceLogs.length === 0 ? (
+                      <p className="text-xs text-slate-500">{t.noAttLogs}</p>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-48 overflow-y-auto pr-1">
+                        {attendanceLogs.map((a) => (
+                          <div
+                            key={a.id}
+                            className="p-2.5 rounded-xl bg-[#070b14] border border-slate-800 flex items-center justify-between gap-2 text-xs"
+                          >
                             <div className="min-w-0">
                               <p className="font-semibold text-white truncate">{a.class_topic}</p>
                               <span className="text-[10px] font-mono text-slate-500">{a.attendance_date}</span>
                             </div>
-                            <div className="flex items-center gap-1.5 flex-shrink-0">
+                            <div className="flex items-center gap-1 flex-shrink-0">
                               <span
                                 className={`text-[10px] font-bold px-2 py-0.5 rounded flex items-center gap-1 ${
                                   a.status === 'Present'
@@ -1603,7 +1680,11 @@ export default function PhysicalClassTab({
                                     : 'bg-red-500/10 text-red-400'
                                 }`}
                               >
-                                {a.status === 'Present' ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
+                                {a.status === 'Present' ? (
+                                  <CheckCircle2 className="w-3 h-3" />
+                                ) : (
+                                  <XCircle className="w-3 h-3" />
+                                )}
                                 {a.status === 'Present' ? t.present : t.absent}
                               </span>
                               <button
@@ -1615,117 +1696,9 @@ export default function PhysicalClassTab({
                               </button>
                             </div>
                           </div>
-                        ))
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Manual Exam Marks Card */}
-                  <div className="bg-[#0c1322] border border-slate-800/80 p-5 rounded-3xl space-y-4 shadow-xl">
-                    <h4 className="font-bold text-xs text-white flex items-center gap-2">
-                      <Award className="w-4 h-4 text-amber-400" /> {t.marksSectionTitle}
-                    </h4>
-
-                    <form onSubmit={handleSaveMarks} className="space-y-3">
-                      <div>
-                        <label className="text-[10px] text-slate-400 block mb-1">{t.examTitle}</label>
-                        <input
-                          type="text"
-                          placeholder={t.examTitlePh}
-                          value={examTitle}
-                          onChange={(e) => setExamTitle(e.target.value)}
-                          className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
-                          required
-                        />
+                        ))}
                       </div>
-
-                      <div className="grid grid-cols-3 gap-2">
-                        <div>
-                          <label className="text-[10px] text-slate-400 block mb-1">{t.examDate}</label>
-                          <input
-                            type="date"
-                            value={examDate}
-                            onChange={(e) => setExamDate(e.target.value)}
-                            className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white"
-                            required
-                          />
-                        </div>
-                        <div>
-                          <label className="text-[10px] text-emerald-400 block mb-1">{t.marksObtained}</label>
-                          <input
-                            type="number"
-                            step="any"
-                            placeholder="82"
-                            value={marksObtained}
-                            onChange={(e) => setMarksObtained(e.target.value)}
-                            className="w-full bg-[#070b14] border border-emerald-500/40 rounded-xl px-2.5 py-2 text-xs text-white"
-                            required
-                          />
-                        </div>
-                        <div>
-                          <label className="text-[10px] text-slate-400 block mb-1">{t.totalMarks}</label>
-                          <input
-                            type="number"
-                            step="any"
-                            placeholder="100"
-                            value={totalMarks}
-                            onChange={(e) => setTotalMarks(e.target.value)}
-                            className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white"
-                            required
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="text-[10px] text-slate-400 block mb-1">{t.teacherRemark}</label>
-                        <input
-                          type="text"
-                          placeholder={t.teacherRemarkPh}
-                          value={teacherRemark}
-                          onChange={(e) => setTeacherRemark(e.target.value)}
-                          className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
-                        />
-                      </div>
-
-                      <button
-                        type="submit"
-                        disabled={isSavingMarks}
-                        className="w-full py-2.5 bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs rounded-xl transition cursor-pointer disabled:opacity-50"
-                      >
-                        {t.saveMarksBtn}
-                      </button>
-                    </form>
-
-                    <div className="pt-2 border-t border-slate-800 space-y-2 max-h-60 overflow-y-auto">
-                      <span className="text-[10px] font-bold text-slate-400 block">{t.marksHistoryTitle}</span>
-                      {marksLogs.length === 0 ? (
-                        <p className="text-[11px] text-slate-500">{t.noMarksLogs}</p>
-                      ) : (
-                        marksLogs.map((m) => (
-                          <div key={m.id} className="p-2.5 rounded-xl bg-[#070b14] border border-slate-800 flex items-center justify-between gap-2 text-xs">
-                            <div className="min-w-0">
-                              <p className="font-semibold text-white truncate">{m.exam_title}</p>
-                              <span className="text-[10px] font-mono text-slate-500">{m.exam_date}</span>
-                              {m.teacher_remark && (
-                                <p className="text-[10px] text-blue-300 truncate mt-0.5">{m.teacher_remark}</p>
-                              )}
-                            </div>
-                            <div className="flex items-center gap-1.5 flex-shrink-0">
-                              <span className="text-[10px] font-mono font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded">
-                                {m.marks_obtained}/{m.total_marks}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteMarks(m.id)}
-                                className="p-1 text-slate-500 hover:text-red-400 cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </div>
-                        ))
-                      )}
-                    </div>
+                    )}
                   </div>
                 </div>
               )}
