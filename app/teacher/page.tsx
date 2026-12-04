@@ -2936,76 +2936,15 @@ export default function TeacherMasterDashboard() {
               </div>
             )}
 
-            {/* SUB-TAB 2: PHYSICAL CLASS REGISTRATION & ATTENDANCE */}
+            {/* SUB-TAB 2: PHYSICAL CLASS REGISTRATION, STUDENT LIST & MANUAL REPORTS (FULL WIDTH) */}
             {studentMgmtSubTab === 'physical' && activePhysicalCourseObj && (
-              <div className="space-y-6">
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                  {/* Physical Student Registration Form */}
-                  <form
-                    onSubmit={(e) => handleAddStudent(e, activePhysicalCourseObj.id)}
-                    className="bg-[#0c1322] border border-slate-800/80 p-6 rounded-3xl space-y-4 shadow-xl h-fit"
-                  >
-                    <h3 className="font-bold text-sm text-white flex items-center gap-2">
-                      <Plus className="w-4 h-4 text-emerald-400" /> {t.enrollNewStudent} ({activePhysicalCourseObj.title})
-                    </h3>
-                    <p className="text-[11px] text-slate-400 leading-relaxed">
-                      {t.enrollDesc}
-                    </p>
-
-                    <div>
-                      <label className="text-[11px] text-slate-300 font-semibold mb-1 block">{t.fullName}</label>
-                      <input
-                        type="text" placeholder={t.fullNamePlaceholder} value={studentName} onChange={(e) => setStudentName(e.target.value)}
-                        className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
-                      />
-                    </div>
-
-                    <div>
-                      <label className="text-[11px] text-slate-300 font-semibold mb-1 block">{t.whatsappNumber}</label>
-                      <input
-                        type="text" placeholder="0771234567" value={studentPhone} onChange={(e) => setStudentPhone(e.target.value)}
-                        className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <div>
-                        <label className="text-[11px] text-slate-400 font-semibold mb-1 block">{t.indexOptional}</label>
-                        <input
-                          type="text" placeholder="Auto" value={studentIndex} onChange={(e) => setStudentIndex(e.target.value)}
-                          className="w-full bg-[#070b14] border border-slate-700/60 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-600"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="text-[11px] text-slate-400 font-semibold mb-1 block">{t.customPassOptional}</label>
-                        <input
-                          type="text" placeholder="6-digit PIN" value={studentCustomPass} onChange={(e) => setStudentCustomPass(e.target.value)}
-                          className="w-full bg-[#070b14] border border-slate-700/60 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-600"
-                        />
-                      </div>
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={isEnrollingStudent}
-                      className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl transition cursor-pointer shadow-lg shadow-emerald-600/30 disabled:opacity-50 flex items-center justify-center gap-2"
-                    >
-                      {isEnrollingStudent && <Loader2 className="w-4 h-4 animate-spin" />}
-                      <span>{t.enrollGenerateBtn}</span>
-                    </button>
-                  </form>
-
-                  {/* Physical Class QR Attendance & Student List */}
-                  <div className="lg:col-span-2">
-                    <PhysicalClassTab
-                      course={activePhysicalCourseObj}
-                      students={physicalCourseStudents}
-                      lang={lang}
-                      onRefreshCourse={() => loadPhysicalClassStudents(activePhysicalCourseObj.id)}
-                    />
-                  </div>
-                </div>
+              <div className="w-full">
+                <PhysicalClassTab
+                  course={activePhysicalCourseObj}
+                  students={physicalCourseStudents}
+                  lang={lang}
+                  onRefreshCourse={() => loadPhysicalClassStudents(activePhysicalCourseObj.id)}
+                />
               </div>
             )}
           </div>
@@ -5002,14 +4941,14 @@ export default function TeacherMasterDashboard() {
               <button
                 type="button"
                 onClick={() => setEditingCourse(null)}
-                className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer"
+                className="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer"
               >
                 {t.cancel}
               </button>
               <button
                 type="submit"
                 disabled={isUpdatingCourse}
-                className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50 flex items-center gap-1.5 shadow-lg shadow-blue-600/30"
+                className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
               >
                 {isUpdatingCourse ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
                 <span>{isUpdatingCourse ? t.saving : t.saveClassChangesBtn}</span>
@@ -5019,24 +4958,23 @@ export default function TeacherMasterDashboard() {
         </div>
       )}
 
-      {/* ================= MODAL: CREATE COURSE ================= */}
+      {/* CREATE COURSE MODAL */}
       {showCreateModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
           <form onSubmit={handleCreateCourse} className="bg-[#0c1322] border border-slate-800 rounded-3xl p-6 max-w-md w-full space-y-4 shadow-2xl">
             <h3 className="text-base font-bold text-white">{t.createNewClass}</h3>
             <input
-              type="text" placeholder={t.classNamePlaceholder} value={newTitle}
-              onChange={(e) => setNewTitle(e.target.value)} className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
+              type="text" placeholder={t.classNamePlaceholder} value={newTitle} onChange={(e) => setNewTitle(e.target.value)}
+              className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
             />
             <div className="grid grid-cols-2 gap-3">
               <input
-                type="text" placeholder={t.gradePlaceholder} value={newGrade}
-                onChange={(e) => setNewGrade(e.target.value)} className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
+                type="text" placeholder={t.gradePlaceholder} value={newGrade} onChange={(e) => setNewGrade(e.target.value)}
+                className="bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
               />
               <select
-                value={newType}
-                onChange={(e) => setNewType(e.target.value)}
-                className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white cursor-pointer"
+                value={newType} onChange={(e) => setNewType(e.target.value)}
+                className="bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white"
               >
                 <option value="Theory">Theory</option>
                 <option value="Revision">Revision</option>
@@ -5044,15 +4982,13 @@ export default function TeacherMasterDashboard() {
               </select>
             </div>
             <input
-              type="number" min="0" placeholder={t.monthlyFeePlaceholder} value={newFee}
-              onChange={(e) => setNewFee(e.target.value)} className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
+              type="number" placeholder={t.monthlyFeePlaceholder} value={newFee} onChange={(e) => setNewFee(e.target.value)}
+              className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
             />
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setShowCreateModal(false)} className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer">
-                {t.cancel}
-              </button>
+              <button type="button" onClick={() => setShowCreateModal(false)} className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer">{t.cancel}</button>
               <button type="submit" disabled={isSubmittingCourse} className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold cursor-pointer">
-                {t.createClassBtn}
+                {isSubmittingCourse ? t.saving : t.createClassBtn}
               </button>
             </div>
           </form>
