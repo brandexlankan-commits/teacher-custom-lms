@@ -30,15 +30,15 @@ const TEXT = {
     fullNamePh: 'e.g. Kavishka Perera',
     indexNo: 'Student ID / Index No',
     indexNoPh: 'e.g. PHY-101 (Auto if blank)',
-    className: 'Physical Class / Batch Name',
-    classNamePh: 'e.g. 2026 A/L Physics - Physical',
+    className: 'Selected Physical Class / Batch',
+    classNamePh: 'Select a class from top dropdown',
     whatsapp: 'Parent / Student WhatsApp',
     whatsappPh: '0771234567',
     addStudentBtn: 'Register Physical Student',
     addingBtn: 'Adding...',
     directoryTitle: 'Physical Students List',
-    searchPh: 'Search by name, ID, or class...',
-    noStudents: 'No physical class students added yet.',
+    searchPh: 'Search by name or ID...',
+    noStudents: 'No physical students registered in this class yet.',
     selectPromptTitle: 'Select a Physical Student',
     selectPromptDesc: 'Click on a student from the left list to enter manual attendance, exam marks, and send their Visual Progress Report.',
     previewReportBtn: 'Preview Report',
@@ -123,15 +123,15 @@ const TEXT = {
     fullNamePh: 'உதா: கவிஷ்க பெரேரா',
     indexNo: 'மாணவர் ஐடி / சுட்டெண்',
     indexNoPh: 'உதா: PHY-101 (தானாக உருவாக்க காலியாக விடவும்)',
-    className: 'நேரடி வகுப்பு / பிரிவு பெயர்',
-    classNamePh: 'உதா: 2026 A/L பௌதிகவியல் - Physical',
+    className: 'தேர்ந்தெடுக்கப்பட்ட நேரடி வகுப்பு',
+    classNamePh: 'மேலே உள்ள பட்டியலில் வகுப்பைத் தேர்ந்தெடுக்கவும்',
     whatsapp: 'பெற்றோர் / மாணவர் WhatsApp',
     whatsappPh: '0771234567',
     addStudentBtn: 'மாணவரைப் பதிவு செய்',
     addingBtn: 'சேர்க்கப்படுகிறது...',
     directoryTitle: 'நேரடி வகுப்பு மாணவர்கள்',
-    searchPh: 'பெயர், ஐடி அல்லது வகுப்பு மூலம் தேடு...',
-    noStudents: 'இதுவரை நேரடி வகுப்பு மாணவர்கள் எவரும் சேர்க்கப்படவில்லை.',
+    searchPh: 'பெயர் அல்லது ஐடி மூலம் தேடு...',
+    noStudents: 'இந்த வகுப்பில் இதுவரை மாணவர்கள் எவரும் பதிவு செய்யப்படவில்லை.',
     selectPromptTitle: 'ஒரு மாணவரைத் தேர்ந்தெடுக்கவும்',
     selectPromptDesc: 'வருகை, பரீட்சைப் புள்ளிகள் மற்றும் பெற்றோர் அறிக்கையை அனுப்ப இடதுபுறப் பட்டியலில் உள்ள மாணவரைக் கிளிக் செய்யவும்.',
     previewReportBtn: 'அறிக்கையைப் பார்',
@@ -274,22 +274,28 @@ export default function PhysicalClassTab({
   const [teacherRemark, setTeacherRemark] = useState('');
   const [isSavingMarks, setIsSavingMarks] = useState(false);
 
+  // Sync form className, reset selected student, and reload list whenever top dropdown course changes
   useEffect(() => {
-    if (course?.title && !className) {
-      setClassName(course.title);
-    }
-  }, [course?.title]);
-
-  useEffect(() => {
+    setClassName(course?.title || '');
+    setSelectedStudent(null);
+    setAttendanceLogs([]);
+    setMarksLogs([]);
+    setSearchQuery('');
     fetchPhysicalStudents();
-  }, []);
+  }, [course?.id, course?.title]);
 
   const fetchPhysicalStudents = async () => {
     setLoadingStudents(true);
-    const { data } = await supabase
+    let query = supabase
       .from('physical_students')
       .select('*')
       .order('created_at', { ascending: false });
+
+    if (course?.title) {
+      query = query.eq('class_name', course.title.trim());
+    }
+
+    const { data } = await query;
     if (data) setStudents(data);
     setLoadingStudents(false);
   };
@@ -318,7 +324,8 @@ export default function PhysicalClassTab({
 
   const handleAddStudent = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!fullName.trim() || !className.trim()) return;
+    const targetClassName = (course?.title || className || '').trim();
+    if (!fullName.trim() || !targetClassName) return;
     setIsAddingStudent(true);
 
     const autoId = indexNumber.trim() || `PHY-${Math.floor(1000 + Math.random() * 9000)}`;
@@ -327,7 +334,7 @@ export default function PhysicalClassTab({
       .insert([{
         full_name: fullName.trim(),
         index_number: autoId,
-        class_name: className.trim(),
+        class_name: targetClassName,
         whatsapp_number: whatsappNumber.trim() || '-'
       }])
       .select()
@@ -747,8 +754,7 @@ export default function PhysicalClassTab({
     const q = searchQuery.toLowerCase();
     return (
       s.full_name?.toLowerCase().includes(q) ||
-      s.index_number?.toLowerCase().includes(q) ||
-      s.class_name?.toLowerCase().includes(q)
+      s.index_number?.toLowerCase().includes(q)
     );
   });
 
@@ -758,11 +764,20 @@ export default function PhysicalClassTab({
     <div className="space-y-6">
       {/* Header Banner */}
       <div className="bg-[#0c1322] border border-slate-800/80 p-6 rounded-3xl shadow-xl">
-        <h2 className="text-lg font-black text-white flex items-center gap-2">
-          <ClipboardList className="w-5 h-5 text-emerald-400" />
-          <span>{t.headerTitle}</span>
-        </h2>
-        <p className="text-xs text-slate-400 mt-1">{t.headerDesc}</p>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-black text-white flex items-center gap-2">
+              <ClipboardList className="w-5 h-5 text-emerald-400" />
+              <span>{t.headerTitle}</span>
+            </h2>
+            <p className="text-xs text-slate-400 mt-1">{t.headerDesc}</p>
+          </div>
+          {course?.title && (
+            <span className="self-start sm:self-center text-xs font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-3.5 py-1.5 rounded-xl">
+              {course.title}
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -791,8 +806,8 @@ export default function PhysicalClassTab({
                 type="text"
                 placeholder={t.classNamePh}
                 value={className}
-                onChange={(e) => setClassName(e.target.value)}
-                className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white"
+                readOnly
+                className="w-full bg-[#070b14]/70 border border-emerald-500/30 rounded-xl px-3.5 py-2 text-xs text-emerald-300 font-semibold cursor-not-allowed"
                 required
               />
             </div>
@@ -822,7 +837,7 @@ export default function PhysicalClassTab({
 
             <button
               type="submit"
-              disabled={isAddingStudent}
+              disabled={isAddingStudent || !className}
               className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl transition cursor-pointer disabled:opacity-50"
             >
               {isAddingStudent ? t.addingBtn : t.addStudentBtn}
@@ -833,7 +848,7 @@ export default function PhysicalClassTab({
           <div className="bg-[#0c1322] border border-slate-800/80 p-5 rounded-3xl space-y-3.5 shadow-xl">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-sm text-white flex items-center gap-2">
-                <Users className="w-4 h-4 text-purple-400" /> {t.directoryTitle} ({students.length})
+                <Users className="w-4 h-4 text-purple-400" /> {t.directoryTitle} ({filteredStudents.length})
               </h3>
             </div>
 
@@ -873,7 +888,7 @@ export default function PhysicalClassTab({
                         <div className="flex items-center gap-2 text-[10px] font-mono text-slate-400 mt-0.5">
                           <span className="text-emerald-400">{stu.index_number}</span>
                           <span>•</span>
-                          <span className="truncate">{stu.class_name}</span>
+                          <span className="truncate">{stu.whatsapp_number || '-'}</span>
                         </div>
                       </div>
                       <button
