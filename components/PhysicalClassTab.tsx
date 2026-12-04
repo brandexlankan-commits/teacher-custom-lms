@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import {
   Users, Plus, Trash2, Calendar, Award, Printer,
-  Search, CheckCircle2, XCircle, Loader2, ClipboardList, FileSpreadsheet, Send, ExternalLink
+  Search, CheckCircle2, XCircle, Loader2, ClipboardList,
+  FileSpreadsheet, Send, ExternalLink, QrCode, Zap, Camera, UserX
 } from 'lucide-react';
 
 type Lang = 'en' | 'ta';
@@ -24,7 +25,7 @@ const TAMIL_SHORT_MONTHS = [
 const TEXT = {
   en: {
     headerTitle: 'Physical Class Students & Manual Reports',
-    headerDesc: 'Add physical class students, record manual attendance & paper marks, and share visual Parent Reports via WhatsApp.',
+    headerDesc: 'Add physical class students, mark fast QR/ID attendance & paper marks, and share visual Parent Reports via WhatsApp.',
     addStudentTitle: 'Add Physical Class Student',
     fullName: 'Student Full Name',
     fullNamePh: 'e.g. Kavishka Perera',
@@ -40,7 +41,7 @@ const TEXT = {
     searchPh: 'Search by name or ID...',
     noStudents: 'No physical students registered in this class yet.',
     selectPromptTitle: 'Select a Physical Student',
-    selectPromptDesc: 'Click on a student from the left list to enter manual attendance, exam marks, and send their Visual Progress Report.',
+    selectPromptDesc: 'Click on a student from the left list to view/edit individual attendance, enter exam marks, and send their Visual Progress Report.',
     previewReportBtn: 'Preview Report',
     downloadPdfBtn: 'Print / Save PDF',
     sendWhatsappBtn: 'Send via WhatsApp',
@@ -50,8 +51,30 @@ const TEXT = {
     overallAvgCard: 'Overall Average',
     daysUnit: 'Days',
 
+    // Fast Attendance & QR Check-in
+    fastAttTitle: 'Fast Class Attendance (QR Scan & Quick ID Check-in)',
+    fastAttDesc: 'Set today’s date & lesson topic once, then scan Student QR cards or type Student ID + Enter to mark Present instantly.',
+    sessionDateLabel: 'Session Date',
+    sessionTopicLabel: 'Today’s Lesson / Topic',
+    sessionTopicPh: 'e.g. Mechanics - Past Paper 04',
+    quickIdLabel: 'Quick Student ID / Barcode Scanner Input',
+    quickIdPh: 'Type ID (e.g. PHY-101 or 101) & press Enter...',
+    markPresentBtn: 'Mark Present',
+    scanQrCamBtn: 'Scan QR (Camera)',
+    stopCamBtn: 'Stop Camera',
+    markRestAbsentBtn: 'Mark Remaining Absent',
+    printQrCardBtn: 'QR Card',
+    topicRequiredAlert: 'Please enter Today’s Lesson / Topic first before marking attendance.',
+    studentNotFoundMsg: (q: string) => `No student found matching "${q}" in this class.`,
+    alreadyMarkedMsg: (name: string, id: string) => `${name} (${id}) is already marked Present for this date!`,
+    markedPresentMsg: (name: string, id: string) => `✅ ${name} (${id}) marked PRESENT!`,
+    confirmMarkRestAbsent: (count: number) => `Mark remaining ${count} unmarked student(s) as ABSENT for this session?`,
+    markedRestAbsentDone: (count: number) => `Marked ${count} remaining student(s) as Absent.`,
+    noUnmarkedLeft: 'All students in this class already have an attendance record for this date!',
+    camNotSupported: 'Live camera QR scanning is supported on Chrome/Android/Edge browsers. On iPhone/Mac Safari, you can use the Quick ID box or a USB QR scanner.',
+
     // Attendance Form & List
-    attSectionTitle: 'Manual Class Attendance Entry',
+    attSectionTitle: 'Individual Attendance Entry',
     attDate: 'Class Date',
     attTopic: 'Lesson / Class Topic',
     attTopicPh: 'e.g. Mechanics - Paper Discussion',
@@ -117,7 +140,7 @@ const TEXT = {
   },
   ta: {
     headerTitle: 'நேரடி வகுப்பு (Physical Class) மாணவர்கள் & அறிக்கைகள்',
-    headerDesc: 'நேரடி வகுப்பு மாணவர்களைச் சேர்த்து, வருகை மற்றும் பரீட்சைப் புள்ளிகளை உள்ளிட்டு WhatsApp மூலம் அறிக்கையை அனுப்பவும்.',
+    headerDesc: 'நேரடி வகுப்பு மாணவர்களைச் சேர்த்து, QR/ID மூலம் வருகை மற்றும் பரீட்சைப் புள்ளிகளை உள்ளிட்டு WhatsApp மூலம் அறிக்கையை அனுப்பவும்.',
     addStudentTitle: 'நேரடி வகுப்பு மாணவரைச் சேர்',
     fullName: 'மாணவர் முழுப் பெயர்',
     fullNamePh: 'உதா: கவிஷ்க பெரேரா',
@@ -143,8 +166,30 @@ const TEXT = {
     overallAvgCard: 'மொத்த சராசரி',
     daysUnit: 'நாட்கள்',
 
+    // Fast Attendance & QR Check-in
+    fastAttTitle: 'விரைவு வருகைப் பதிவு (QR Scan & Quick ID Check-in)',
+    fastAttDesc: 'இன்றைய திகதி மற்றும் பாடத் தலைப்பை ஒருமுறை உள்ளிட்டு, மாணவர் QR அட்டையை ஸ்கேன் செய்யவும் அல்லது ID ஐ உள்ளிட்டு Enter அழுத்தவும்.',
+    sessionDateLabel: 'வகுப்புத் திகதி',
+    sessionTopicLabel: 'இன்றைய பாடம் / தலைப்பு',
+    sessionTopicPh: 'உதா: பொறியியல் - வினாத்தாள் 04',
+    quickIdLabel: 'மாணவர் ID / Barcode Scanner உள்ளீடு',
+    quickIdPh: 'ID ஐ உள்ளிட்டு Enter அழுத்தவும் (உதா: PHY-101)...',
+    markPresentBtn: 'சமூகம் (Present)',
+    scanQrCamBtn: 'QR ஸ்கேன் (Camera)',
+    stopCamBtn: 'கெமராவை நிறுத்து',
+    markRestAbsentBtn: 'மற்றவர்களை Absent ஆக்கு',
+    printQrCardBtn: 'QR அட்டை',
+    topicRequiredAlert: 'வருகை பதிவு செய்வதற்கு முன் இன்றைய பாடம் / தலைப்பை உள்ளிடவும்.',
+    studentNotFoundMsg: (q: string) => `"${q}" என்ற ஐடி கொண்ட மாணவர் இந்த வகுப்பில் இல்லை.`,
+    alreadyMarkedMsg: (name: string, id: string) => `${name} (${id}) ஏற்கனவே இன்றைய வருகையில் பதிவு செய்யப்பட்டுள்ளார்!`,
+    markedPresentMsg: (name: string, id: string) => `✅ ${name} (${id}) - சமூகம் (PRESENT) பதிவு செய்யப்பட்டது!`,
+    confirmMarkRestAbsent: (count: number) => `வருகை பதிவு செய்யப்படாத மீதமுள்ள ${count} மாணவர்களையும் சமூகமில்லை (ABSENT) எனப் பதிவு செய்யவா?`,
+    markedRestAbsentDone: (count: number) => `மீதமுள்ள ${count} மாணவர்கள் Absent எனப் பதிவு செய்யப்பட்டனர்.`,
+    noUnmarkedLeft: 'இந்த வகுப்பில் உள்ள அனைத்து மாணவர்களுக்கும் இன்றைய வருகை ஏற்கனவே பதிவு செய்யப்பட்டுள்ளது!',
+    camNotSupported: 'கெமரா QR ஸ்கேனர் Chrome/Android உலாவிகளில் நேரடியாக இயங்கும். மற்ற சாதனங்களில் Quick ID உள்ளீட்டைப் பயன்படுத்தலாம்.',
+
     // Attendance Form & List
-    attSectionTitle: 'நேரடி வகுப்பு வருகைப் பதிவு',
+    attSectionTitle: 'தனிப்பட்ட வருகைப் பதிவு',
     attDate: 'வகுப்புத் திகதி',
     attTopic: 'பாடம் / வகுப்புத் தலைப்பு',
     attTopicPh: 'உதா: பொறியியல் - வினாத்தாள் கலந்துரையாடல்',
@@ -248,6 +293,24 @@ export default function PhysicalClassTab({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedStudent, setSelectedStudent] = useState<any | null>(null);
 
+  // Fast Check-in & QR Scanner State
+  const [sessionDate, setSessionDate] = useState(todayIso);
+  const [sessionTopic, setSessionTopic] = useState('');
+  const [quickIdInput, setQuickIdInput] = useState('');
+  const [isQuickMarking, setIsQuickMarking] = useState(false);
+  const [quickStatusBanner, setQuickStatusBanner] = useState<{
+    type: 'success' | 'warn' | 'error';
+    text: string;
+  } | null>(null);
+  const [todayMarkedIds, setTodayMarkedIds] = useState<Set<string>>(new Set());
+
+  // Camera Scanner State
+  const [isScanningCam, setIsScanningCam] = useState(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const scanIntervalRef = useRef<any>(null);
+  const lastScannedCodeRef = useRef<{ code: string; time: number }>({ code: '', time: 0 });
+  const quickInputRef = useRef<HTMLInputElement | null>(null);
+
   // Add Student Form
   const [fullName, setFullName] = useState('');
   const [indexNumber, setIndexNumber] = useState('');
@@ -276,13 +339,30 @@ export default function PhysicalClassTab({
 
   // Sync form className, reset selected student, and reload list whenever top dropdown course changes
   useEffect(() => {
+    stopCameraScanner();
     setClassName(course?.title || '');
     setSelectedStudent(null);
     setAttendanceLogs([]);
     setMarksLogs([]);
     setSearchQuery('');
+    setQuickStatusBanner(null);
     fetchPhysicalStudents();
   }, [course?.id, course?.title]);
+
+  // Fetch which students already have attendance marked on sessionDate
+  useEffect(() => {
+    if (students.length > 0 && sessionDate) {
+      fetchSessionMarkedStudents(students, sessionDate);
+    } else {
+      setTodayMarkedIds(new Set());
+    }
+  }, [students, sessionDate]);
+
+  useEffect(() => {
+    return () => {
+      stopCameraScanner();
+    };
+  }, []);
 
   const fetchPhysicalStudents = async () => {
     setLoadingStudents(true);
@@ -298,6 +378,310 @@ export default function PhysicalClassTab({
     const { data } = await query;
     if (data) setStudents(data);
     setLoadingStudents(false);
+  };
+
+  const fetchSessionMarkedStudents = async (classStudents: any[], dateStr: string) => {
+    const ids = classStudents.map((s) => s.id);
+    if (ids.length === 0) return;
+
+    const { data } = await supabase
+      .from('physical_attendance')
+      .select('student_id')
+      .in('student_id', ids)
+      .eq('attendance_date', dateStr);
+
+    if (data) {
+      setTodayMarkedIds(new Set(data.map((row) => row.student_id)));
+    }
+  };
+
+  const playBeep = (success = true) => {
+    try {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = success ? 880 : 320;
+      gain.gain.value = 0.12;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + (success ? 0.12 : 0.25));
+    } catch {
+      // Ignore audio restriction if not interacted
+    }
+  };
+
+  const processQuickCheckIn = async (rawCode: string) => {
+    const clean = rawCode.trim();
+    if (!clean) return;
+
+    if (!sessionTopic.trim()) {
+      setQuickStatusBanner({ type: 'warn', text: t.topicRequiredAlert });
+      playBeep(false);
+      return;
+    }
+
+    const lower = clean.toLowerCase();
+    // Exact match on index_number or suffix digits match (e.g. typing "101" matches "PHY-101")
+    const matchedStudent =
+      students.find((s) => s.index_number?.toLowerCase() === lower) ||
+      students.find((s) => s.index_number?.toLowerCase().endsWith(`-${lower}`)) ||
+      students.find((s) => s.full_name?.toLowerCase() === lower);
+
+    if (!matchedStudent) {
+      setQuickStatusBanner({ type: 'error', text: t.studentNotFoundMsg(clean) });
+      playBeep(false);
+      return;
+    }
+
+    if (todayMarkedIds.has(matchedStudent.id)) {
+      setQuickStatusBanner({
+        type: 'warn',
+        text: t.alreadyMarkedMsg(matchedStudent.full_name, matchedStudent.index_number)
+      });
+      playBeep(false);
+      return;
+    }
+
+    setIsQuickMarking(true);
+    const { data, error } = await supabase
+      .from('physical_attendance')
+      .insert([{
+        student_id: matchedStudent.id,
+        class_topic: sessionTopic.trim(),
+        attendance_date: sessionDate,
+        status: 'Present'
+      }])
+      .select()
+      .single();
+
+    if (!error && data) {
+      setTodayMarkedIds((prev) => new Set(prev).add(matchedStudent.id));
+      setQuickStatusBanner({
+        type: 'success',
+        text: t.markedPresentMsg(matchedStudent.full_name, matchedStudent.index_number)
+      });
+      playBeep(true);
+
+      if (selectedStudent?.id === matchedStudent.id) {
+        setAttendanceLogs((prev) => [data, ...prev]);
+      }
+    } else {
+      setQuickStatusBanner({
+        type: 'error',
+        text: 'Error: ' + (error?.message || 'Failed to save')
+      });
+      playBeep(false);
+    }
+
+    setIsQuickMarking(false);
+    setQuickIdInput('');
+    quickInputRef.current?.focus();
+  };
+
+  const handleQuickFormSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await processQuickCheckIn(quickIdInput);
+  };
+
+  const handleMarkRemainingAbsent = async () => {
+    if (!sessionTopic.trim()) {
+      setQuickStatusBanner({ type: 'warn', text: t.topicRequiredAlert });
+      return;
+    }
+
+    const unmarkedStudents = students.filter((s) => !todayMarkedIds.has(s.id));
+    if (unmarkedStudents.length === 0) {
+      setQuickStatusBanner({ type: 'warn', text: t.noUnmarkedLeft });
+      return;
+    }
+
+    if (!confirm(t.confirmMarkRestAbsent(unmarkedStudents.length))) return;
+
+    setIsQuickMarking(true);
+    const payload = unmarkedStudents.map((s) => ({
+      student_id: s.id,
+      class_topic: sessionTopic.trim(),
+      attendance_date: sessionDate,
+      status: 'Absent'
+    }));
+
+    const { data, error } = await supabase
+      .from('physical_attendance')
+      .insert(payload)
+      .select();
+
+    if (!error && data) {
+      setTodayMarkedIds((prev) => {
+        const next = new Set(prev);
+        unmarkedStudents.forEach((s) => next.add(s.id));
+        return next;
+      });
+      setQuickStatusBanner({
+        type: 'success',
+        text: t.markedRestAbsentDone(unmarkedStudents.length)
+      });
+      if (selectedStudent) {
+        const matchedLog = data.find((d) => d.student_id === selectedStudent.id);
+        if (matchedLog) setAttendanceLogs((prev) => [matchedLog, ...prev]);
+      }
+    }
+    setIsQuickMarking(false);
+  };
+
+  const startCameraScanner = async () => {
+    if (!sessionTopic.trim()) {
+      setQuickStatusBanner({ type: 'warn', text: t.topicRequiredAlert });
+      return;
+    }
+
+    if (!('BarcodeDetector' in window)) {
+      alert(t.camNotSupported);
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' }
+      });
+      setIsScanningCam(true);
+
+      setTimeout(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          videoRef.current.play();
+        }
+      }, 100);
+
+      const detector = new (window as any).BarcodeDetector({ formats: ['qr_code'] });
+
+      scanIntervalRef.current = setInterval(async () => {
+        if (!videoRef.current || videoRef.current.readyState < 2) return;
+        try {
+          const barcodes = await detector.detect(videoRef.current);
+          if (barcodes.length > 0) {
+            const rawVal = barcodes[0].rawValue?.trim();
+            const now = Date.now();
+            if (
+              rawVal &&
+              (rawVal !== lastScannedCodeRef.current.code || now - lastScannedCodeRef.current.time > 3000)
+            ) {
+              lastScannedCodeRef.current = { code: rawVal, time: now };
+              await processQuickCheckIn(rawVal);
+            }
+          }
+        } catch {
+          // Ignore single-frame detection errors
+        }
+      }, 450);
+    } catch (err: any) {
+      alert('Camera access error: ' + (err?.message || 'Permission denied'));
+      setIsScanningCam(false);
+    }
+  };
+
+  const stopCameraScanner = () => {
+    if (scanIntervalRef.current) {
+      clearInterval(scanIntervalRef.current);
+      scanIntervalRef.current = null;
+    }
+    if (videoRef.current && videoRef.current.srcObject) {
+      const stream = videoRef.current.srcObject as MediaStream;
+      stream.getTracks().forEach((track) => track.stop());
+      videoRef.current.srcObject = null;
+    }
+    setIsScanningCam(false);
+  };
+
+  const handlePrintQrIdCard = (stu: any) => {
+    const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(
+      stu.index_number
+    )}`;
+    const logoUrl = `${window.location.origin}/logo.jpg`;
+
+    const cardWindow = window.open('', '_blank', 'width=520,height=680');
+    if (!cardWindow) {
+      alert(t.allowPopups);
+      return;
+    }
+
+    cardWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>Student QR ID Card | ${escapeHtml(stu.full_name)}</title>
+          <style>
+            * { box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; }
+            body { margin: 0; padding: 30px; display: flex; justify-content: center; align-items: center; background: #f1f5f9; }
+            .id-card {
+              width: 340px;
+              background: #ffffff;
+              border: 2px solid #059669;
+              border-radius: 20px;
+              overflow: hidden;
+              box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+              text-align: center;
+            }
+            .card-top {
+              background: linear-gradient(135deg, #064e3b, #059669);
+              color: #ffffff;
+              padding: 18px 16px;
+            }
+            .card-top img {
+              width: 48px; height: 48px; border-radius: 50%; border: 2px solid #ffffff; background: #fff; object-fit: cover;
+            }
+            .card-top h2 { margin: 8px 0 2px; font-size: 16px; letter-spacing: 0.5px; }
+            .card-top p { margin: 0; font-size: 10px; opacity: 0.9; }
+            .card-body { padding: 20px 18px; }
+            .qr-box {
+              display: inline-block; padding: 10px; border: 2px dashed #cbd5e1; border-radius: 16px; background: #f8fafc; margin-bottom: 14px;
+            }
+            .qr-box img { width: 170px; height: 170px; display: block; }
+            .stu-name { font-size: 18px; font-weight: 800; color: #0f172a; margin: 0 0 4px; }
+            .stu-id {
+              display: inline-block; background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0;
+              font-family: monospace; font-size: 14px; font-weight: 800; padding: 4px 14px; border-radius: 999px; margin-bottom: 8px;
+            }
+            .stu-class { font-size: 12px; color: #475569; font-weight: 600; margin: 4px 0 0; }
+            .card-footer {
+              background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 10px; font-size: 10px; color: #64748b;
+            }
+            @media print {
+              body { background: #ffffff; padding: 0; }
+              .id-card { box-shadow: none; }
+            }
+          </style>
+        </head>
+        <body>
+          <div class="id-card">
+            <div class="card-top">
+              <img src="${logoUrl}" alt="Logo" onerror="this.style.display='none'" />
+              <h2>SCIENCE HUB - JAFFNA</h2>
+              <p>OFFICIAL PHYSICAL CLASS STUDENT PASS</p>
+            </div>
+            <div class="card-body">
+              <div class="qr-box">
+                <img src="${qrImageUrl}" alt="QR Code" />
+              </div>
+              <h3 class="stu-name">${escapeHtml(stu.full_name)}</h3>
+              <div class="stu-id">${escapeHtml(stu.index_number)}</div>
+              <p class="stu-class">${escapeHtml(stu.class_name)}</p>
+            </div>
+            <div class="card-footer">
+              Scan this QR pass at the entrance for instant attendance
+            </div>
+          </div>
+          <script>
+            window.onload = function() {
+              setTimeout(function() { window.print(); }, 500);
+            };
+          </script>
+        </body>
+      </html>
+    `);
+    cardWindow.document.close();
   };
 
   const loadStudentRecords = async (student: any) => {
@@ -385,6 +769,9 @@ export default function PhysicalClassTab({
 
     if (!error && data) {
       setAttendanceLogs((prev) => [data, ...prev]);
+      if (attDate === sessionDate) {
+        setTodayMarkedIds((prev) => new Set(prev).add(selectedStudent.id));
+      }
       setAttTopic('');
     } else {
       alert('Error saving attendance: ' + (error?.message || 'Unknown error'));
@@ -395,6 +782,9 @@ export default function PhysicalClassTab({
   const handleDeleteAttendance = async (id: string) => {
     await supabase.from('physical_attendance').delete().eq('id', id);
     setAttendanceLogs((prev) => prev.filter((item) => item.id !== id));
+    if (students.length > 0 && sessionDate) {
+      fetchSessionMarkedStudents(students, sessionDate);
+    }
   };
 
   const handleSaveMarks = async (e: React.FormEvent) => {
@@ -780,6 +1170,132 @@ export default function PhysicalClassTab({
         </div>
       </div>
 
+      {/* FAST ATTENDANCE: QR SCANNER + QUICK STUDENT ID CHECK-IN BAR */}
+      <div className="bg-gradient-to-br from-[#0c1322] to-[#111c33] border border-emerald-500/30 p-5 rounded-3xl shadow-xl space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-black text-white flex items-center gap-2">
+              <Zap className="w-4 h-4 text-amber-400" />
+              <span>{t.fastAttTitle}</span>
+            </h3>
+            <p className="text-[11px] text-slate-400 mt-0.5">{t.fastAttDesc}</p>
+          </div>
+
+          <div className="flex items-center gap-2 text-[11px] font-bold">
+            <span className="px-3 py-1 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              Marked ({sessionDate}): {todayMarkedIds.size} / {students.length}
+            </span>
+            {students.length > 0 && todayMarkedIds.size < students.length && (
+              <button
+                type="button"
+                onClick={handleMarkRemainingAbsent}
+                disabled={isQuickMarking}
+                className="px-3 py-1 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 flex items-center gap-1.5 transition cursor-pointer"
+              >
+                <UserX className="w-3.5 h-3.5" />
+                <span>{t.markRestAbsentBtn}</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Session Date, Lesson Topic & Quick ID / QR Scan Controls */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+          <div className="md:col-span-2">
+            <label className="text-[10px] font-bold text-slate-400 block mb-1">{t.sessionDateLabel}</label>
+            <input
+              type="date"
+              value={sessionDate}
+              onChange={(e) => setSessionDate(e.target.value)}
+              className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+            />
+          </div>
+
+          <div className="md:col-span-4">
+            <label className="text-[10px] font-bold text-slate-400 block mb-1">{t.sessionTopicLabel}</label>
+            <input
+              type="text"
+              placeholder={t.sessionTopicPh}
+              value={sessionTopic}
+              onChange={(e) => setSessionTopic(e.target.value)}
+              className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+            />
+          </div>
+
+          <form onSubmit={handleQuickFormSubmit} className="md:col-span-6 flex gap-2 items-end">
+            <div className="flex-1">
+              <label className="text-[10px] font-bold text-emerald-400 block mb-1">{t.quickIdLabel}</label>
+              <input
+                ref={quickInputRef}
+                type="text"
+                placeholder={t.quickIdPh}
+                value={quickIdInput}
+                onChange={(e) => setQuickIdInput(e.target.value)}
+                className="w-full bg-[#070b14] border border-emerald-500/40 focus:border-emerald-400 outline-none rounded-xl px-3.5 py-2 text-xs text-white font-mono"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={isQuickMarking || !quickIdInput.trim()}
+              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
+            >
+              {t.markPresentBtn}
+            </button>
+
+            {!isScanningCam ? (
+              <button
+                type="button"
+                onClick={startCameraScanner}
+                className="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+              >
+                <Camera className="w-3.5 h-3.5" />
+                <span>{t.scanQrCamBtn}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={stopCameraScanner}
+                className="px-3.5 py-2 bg-red-600 hover:bg-red-500 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+              >
+                <XCircle className="w-3.5 h-3.5" />
+                <span>{t.stopCamBtn}</span>
+              </button>
+            )}
+          </form>
+        </div>
+
+        {/* Live Camera Feed when scanning */}
+        {isScanningCam && (
+          <div className="flex flex-col items-center justify-center bg-[#070b14] border border-blue-500/40 rounded-2xl p-4">
+            <video
+              ref={videoRef}
+              className="w-full max-w-xs h-52 object-cover rounded-xl border border-slate-700"
+              muted
+              playsInline
+            />
+            <p className="text-[11px] text-blue-300 mt-2 font-semibold">
+              Point Student QR Pass at the camera to mark Present automatically...
+            </p>
+          </div>
+        )}
+
+        {/* Instant Check-in Status Banner */}
+        {quickStatusBanner && (
+          <div
+            className={`px-4 py-2.5 rounded-xl text-xs font-bold border ${
+              quickStatusBanner.type === 'success'
+                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                : quickStatusBanner.type === 'warn'
+                ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                : 'bg-red-500/15 border-red-500/40 text-red-300'
+            }`}
+          >
+            {quickStatusBanner.text}
+          </div>
+        )}
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* LEFT COLUMN: Add Student & Student Directory */}
         <div className="space-y-6">
@@ -873,6 +1389,7 @@ export default function PhysicalClassTab({
               <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
                 {filteredStudents.map((stu) => {
                   const isSelected = selectedStudent?.id === stu.id;
+                  const isMarkedToday = todayMarkedIds.has(stu.id);
                   return (
                     <div
                       key={stu.id}
@@ -884,23 +1401,41 @@ export default function PhysicalClassTab({
                       }`}
                     >
                       <div className="min-w-0">
-                        <h4 className="font-bold text-xs truncate">{stu.full_name}</h4>
+                        <div className="flex items-center gap-1.5">
+                          <h4 className="font-bold text-xs truncate">{stu.full_name}</h4>
+                          {isMarkedToday && (
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />
+                          )}
+                        </div>
                         <div className="flex items-center gap-2 text-[10px] font-mono text-slate-400 mt-0.5">
                           <span className="text-emerald-400">{stu.index_number}</span>
                           <span>•</span>
                           <span className="truncate">{stu.whatsapp_number || '-'}</span>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteStudent(stu);
-                        }}
-                        className="p-1.5 rounded-lg text-slate-500 hover:text-red-400 transition cursor-pointer flex-shrink-0"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="flex items-center gap-1 flex-shrink-0">
+                        <button
+                          type="button"
+                          title={t.printQrCardBtn}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handlePrintQrIdCard(stu);
+                          }}
+                          className="p-1.5 rounded-lg bg-slate-800/80 hover:bg-emerald-600/20 text-slate-300 hover:text-emerald-400 transition cursor-pointer"
+                        >
+                          <QrCode className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteStudent(stu);
+                          }}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-red-400 transition cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                   );
                 })}
@@ -935,6 +1470,15 @@ export default function PhysicalClassTab({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handlePrintQrIdCard(selectedStudent)}
+                      className="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-400 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
+                    >
+                      <QrCode className="w-3.5 h-3.5" />
+                      <span>{t.printQrCardBtn}</span>
+                    </button>
+
                     <button
                       type="button"
                       onClick={handlePreviewPublicReport}
