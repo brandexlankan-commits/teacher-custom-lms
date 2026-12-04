@@ -73,13 +73,18 @@ const UI_TEXT = {
     saveZoomCreds: 'Save Zoom Credentials',
     zoomSavedAlert: 'Zoom API Credentials saved successfully!',
 
-    // Classes List
+    // Classes List & Edit Class
     hubClassesTitle: 'Science Hub - Jaffna Classes',
     hubClassesDesc: 'Select a class to manage Zoom meetings, students, recordings, and tutes.',
     createNewClass: 'Create New Class',
     loadingClasses: 'Loading classes...',
     noClassesYet: 'No classes created yet. Click "Create New Class" to get started.',
     manageClassHub: 'Manage Class Hub',
+    editClassTitle: 'Edit Class Details',
+    editClassBtn: 'Edit Class',
+    saveClassChangesBtn: 'Save Changes',
+    classUpdatedAlert: 'Class details and monthly fee updated successfully! All enrolled students will now see the updated amount.',
+    classTypeLabel: 'Class Type',
     deleteClassTitle: 'Delete Class',
     confirmDeleteClass: (title: string) => `Are you sure you want to delete "${title}"?`,
     classCreatedAlert: 'Class created successfully!',
@@ -389,13 +394,18 @@ const UI_TEXT = {
     saveZoomCreds: 'Zoom விவரங்களைச் சேமி',
     zoomSavedAlert: 'Zoom API விவரங்கள் வெற்றிகரமாகச் சேமிக்கப்பட்டன!',
 
-    // Classes List
+    // Classes List & Edit Class
     hubClassesTitle: 'Science Hub - Jaffna வகுப்புகள்',
     hubClassesDesc: 'Zoom வகுப்புகள், மாணவர்கள், பதிவுகள் மற்றும் குறிப்புகளை நிர்வகிக்க ஒரு வகுப்பைத் தேர்ந்தெடுக்கவும்.',
     createNewClass: 'புதிய வகுப்பை உருவாக்கு',
     loadingClasses: 'வகுப்புகள் ஏற்றப்படுகின்றன...',
     noClassesYet: 'இதுவரை வகுப்புகள் எதுவும் உருவாக்கப்படவில்லை. தொடங்க "புதிய வகுப்பை உருவாக்கு" என்பதைக் கிளிக் செய்யவும்.',
     manageClassHub: 'வகுப்பை நிர்வகி',
+    editClassTitle: 'வகுப்பு விவரங்களைத் திருத்து',
+    editClassBtn: 'வகுப்பைத் திருத்து',
+    saveClassChangesBtn: 'மாற்றங்களைச் சேமி',
+    classUpdatedAlert: 'வகுப்பு விவரங்கள் மற்றும் மாதாந்தக் கட்டணம் வெற்றிகரமாகப் புதுப்பிக்கப்பட்டன!',
+    classTypeLabel: 'வகுப்பு வகை',
     deleteClassTitle: 'வகுப்பை நீக்கு',
     confirmDeleteClass: (title: string) => `"${title}" வகுப்பை நிச்சயமாக நீக்க விரும்புகிறீர்களா?`,
     classCreatedAlert: 'வகுப்பு வெற்றிகரமாக உருவாக்கப்பட்டது!',
@@ -749,6 +759,14 @@ export default function TeacherMasterDashboard() {
   const [newType, setNewType] = useState('Theory');
   const [newFee, setNewFee] = useState('');
   const [isSubmittingCourse, setIsSubmittingCourse] = useState(false);
+
+  // Edit Course Modal
+  const [editingCourse, setEditingCourse] = useState<any | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editGrade, setEditGrade] = useState('');
+  const [editType, setEditType] = useState('Theory');
+  const [editFee, setEditFee] = useState('');
+  const [isUpdatingCourse, setIsUpdatingCourse] = useState(false);
 
   // Selected Course Management State
   const [selectedCourse, setSelectedCourse] = useState<any | null>(null);
@@ -1136,12 +1154,51 @@ export default function TeacherMasterDashboard() {
       setShowCreateModal(false);
       setNewTitle('');
       setNewGrade('');
+      setNewType('Theory');
       setNewFee('');
       fetchCourses();
     } else {
       alert('Error: ' + error.message);
     }
     setIsSubmittingCourse(false);
+  };
+
+  const handleOpenEditCourse = (course: any) => {
+    setEditingCourse(course);
+    setEditTitle(course.title || '');
+    setEditGrade(course.grade || '');
+    setEditType(course.class_type || 'Theory');
+    setEditFee(String(course.monthly_fee ?? 2500));
+  };
+
+  const handleUpdateCourse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCourse || !editTitle.trim()) return;
+    setIsUpdatingCourse(true);
+
+    const updatedFields = {
+      title: editTitle.trim(),
+      grade: editGrade.trim() || 'Grade 10',
+      class_type: editType.trim() || 'Theory',
+      monthly_fee: Number(editFee) || 0
+    };
+
+    const { error } = await supabase
+      .from('courses')
+      .update(updatedFields)
+      .eq('id', editingCourse.id);
+
+    if (!error) {
+      if (selectedCourse && selectedCourse.id === editingCourse.id) {
+        setSelectedCourse({ ...selectedCourse, ...updatedFields });
+      }
+      setEditingCourse(null);
+      await fetchCourses();
+      alert(t.classUpdatedAlert);
+    } else {
+      alert('Error updating class: ' + error.message);
+    }
+    setIsUpdatingCourse(false);
   };
 
   const handleDeleteCourse = async (courseId: string, courseTitle: string) => {
@@ -3054,6 +3111,13 @@ export default function TeacherMasterDashboard() {
                         <Settings className="w-3.5 h-3.5" /> {t.manageClassHub}
                       </button>
                       <button
+                        onClick={() => handleOpenEditCourse(c)}
+                        title={t.editClassTitle}
+                        className="p-2.5 bg-slate-800/80 hover:bg-blue-600/20 text-slate-400 hover:text-blue-400 rounded-xl transition cursor-pointer"
+                      >
+                        <Edit3 className="w-4 h-4" />
+                      </button>
+                      <button
                         onClick={() => handleDeleteCourse(c.id, c.title)}
                         title={t.deleteClassTitle}
                         className="p-2.5 bg-slate-800/80 hover:bg-red-600/20 text-slate-400 hover:text-red-400 rounded-xl transition cursor-pointer"
@@ -3076,15 +3140,31 @@ export default function TeacherMasterDashboard() {
                 <button onClick={() => setSelectedCourse(null)} className="text-xs text-purple-400 hover:underline mb-1 flex items-center gap-1 cursor-pointer">
                   {t.backToAllClasses}
                 </button>
-                <h2 className="text-xl font-black text-white">{selectedCourse.title}</h2>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h2 className="text-xl font-black text-white">{selectedCourse.title}</h2>
+                  <span className="text-xs font-mono font-bold text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-lg border border-emerald-500/20">
+                    Rs. {selectedCourse.monthly_fee}/-
+                  </span>
+                </div>
                 <span className="text-xs text-slate-400">{selectedCourse.grade} • {selectedCourse.class_type}</span>
               </div>
 
-              {activeMeetings.length > 0 && (
-                <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-bold">
-                  <Radio className="w-3.5 h-3.5 animate-pulse" /> {t.liveMeetingActive} ({activeMeetings.length})
-                </span>
-              )}
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => handleOpenEditCourse(selectedCourse)}
+                  className="px-3.5 py-2 rounded-xl bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/30 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                  <span>{t.editClassBtn}</span>
+                </button>
+
+                {activeMeetings.length > 0 && (
+                  <span className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-bold">
+                    <Radio className="w-3.5 h-3.5 animate-pulse" /> {t.liveMeetingActive} ({activeMeetings.length})
+                  </span>
+                )}
+              </div>
             </div>
 
             {/* CLASS TABS */}
@@ -4825,13 +4905,13 @@ export default function TeacherMasterDashboard() {
                               </span>
                             </div>
                             <span
-                              className={`text-[10px] font-bold px-2.5 py-1 rounded border flex-shrink-0 ${
+                              className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border flex-shrink-0 ${
                                 isVerifiedPresent
-                                  ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20'
-                                  : 'text-amber-400 bg-amber-500/10 border-amber-500/20'
+                                  ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                                  : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
                               }`}
                             >
-                              {att.status} ({att.verified_minutes || att.duration_minutes || 0}m)
+                              {att.status}
                             </span>
                           </div>
                         );
@@ -4846,39 +4926,136 @@ export default function TeacherMasterDashboard() {
         </div>
       )}
 
-      {/* CREATE CLASS MODAL */}
+      {/* ================= MODAL: EDIT CLASS DETAILS & MONTHLY FEE ================= */}
+      {editingCourse && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <form onSubmit={handleUpdateCourse} className="bg-[#0c1322] border border-slate-800 rounded-3xl p-6 max-w-md w-full space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 className="text-base font-bold text-white flex items-center gap-2">
+                <Edit3 className="w-4 h-4 text-blue-400" />
+                <span>{t.editClassTitle}</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditingCourse(null)}
+                className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="text-[11px] font-semibold text-slate-300 block mb-1">{t.classNamePlaceholder}</label>
+                <input
+                  type="text"
+                  placeholder={t.classNamePlaceholder}
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-300 block mb-1">{t.gradePlaceholder}</label>
+                  <input
+                    type="text"
+                    placeholder={t.gradePlaceholder}
+                    value={editGrade}
+                    onChange={(e) => setEditGrade(e.target.value)}
+                    className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-300 block mb-1">{t.classTypeLabel}</label>
+                  <select
+                    value={editType}
+                    onChange={(e) => setEditType(e.target.value)}
+                    className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white cursor-pointer"
+                  >
+                    <option value="Theory">Theory</option>
+                    <option value="Revision">Revision</option>
+                    <option value="Paper Class">Paper Class</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-semibold text-emerald-400 block mb-1">{t.monthlyFeePlaceholder}</label>
+                <input
+                  type="number"
+                  min="0"
+                  placeholder={t.monthlyFeePlaceholder}
+                  value={editFee}
+                  onChange={(e) => setEditFee(e.target.value)}
+                  className="w-full bg-[#070b14] border border-emerald-500/40 rounded-xl px-4 py-2.5 text-xs text-white font-mono"
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingCourse(null)}
+                className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer"
+              >
+                {t.cancel}
+              </button>
+              <button
+                type="submit"
+                disabled={isUpdatingCourse}
+                className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50 flex items-center gap-1.5 shadow-lg shadow-blue-600/30"
+              >
+                {isUpdatingCourse ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                <span>{isUpdatingCourse ? t.saving : t.saveClassChangesBtn}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ================= MODAL: CREATE COURSE ================= */}
       {showCreateModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="bg-[#0c1322] border border-slate-800 rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-4">
+          <form onSubmit={handleCreateCourse} className="bg-[#0c1322] border border-slate-800 rounded-3xl p-6 max-w-md w-full space-y-4 shadow-2xl">
             <h3 className="text-base font-bold text-white">{t.createNewClass}</h3>
-            <form onSubmit={handleCreateCourse} className="space-y-3">
+            <input
+              type="text" placeholder={t.classNamePlaceholder} value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)} className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
+            />
+            <div className="grid grid-cols-2 gap-3">
               <input
-                type="text" placeholder={t.classNamePlaceholder}
-                value={newTitle} onChange={(e) => setNewTitle(e.target.value)}
-                className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
+                type="text" placeholder={t.gradePlaceholder} value={newGrade}
+                onChange={(e) => setNewGrade(e.target.value)} className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
               />
-              <div className="grid grid-cols-2 gap-3">
-                <input
-                  type="text" placeholder={t.gradePlaceholder}
-                  value={newGrade} onChange={(e) => setNewGrade(e.target.value)}
-                  className="bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
-                />
-                <input
-                  type="number" placeholder={t.monthlyFeePlaceholder}
-                  value={newFee} onChange={(e) => setNewFee(e.target.value)}
-                  className="bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setShowCreateModal(false)} className="px-4 py-2 bg-slate-800 text-slate-300 text-xs font-bold rounded-xl cursor-pointer">
-                  {t.cancel}
-                </button>
-                <button type="submit" disabled={isSubmittingCourse} className="px-5 py-2 bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold rounded-xl cursor-pointer">
-                  {t.createClassBtn}
-                </button>
-              </div>
-            </form>
-          </div>
+              <select
+                value={newType}
+                onChange={(e) => setNewType(e.target.value)}
+                className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white cursor-pointer"
+              >
+                <option value="Theory">Theory</option>
+                <option value="Revision">Revision</option>
+                <option value="Paper Class">Paper Class</option>
+              </select>
+            </div>
+            <input
+              type="number" min="0" placeholder={t.monthlyFeePlaceholder} value={newFee}
+              onChange={(e) => setNewFee(e.target.value)} className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
+            />
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setShowCreateModal(false)} className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer">
+                {t.cancel}
+              </button>
+              <button type="submit" disabled={isSubmittingCourse} className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold cursor-pointer">
+                {t.createClassBtn}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>
