@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase';
 import {
   Users, Plus, Trash2, Calendar, Award, Printer,
   Search, CheckCircle2, XCircle, Loader2, ClipboardList,
-  FileSpreadsheet, Send, ExternalLink, QrCode, Zap, Camera, UserX
+  FileSpreadsheet, Send, ExternalLink, QrCode, Zap, Camera, UserX, MessageSquare
 } from 'lucide-react';
 
 type Lang = 'en' | 'ta';
@@ -33,7 +33,7 @@ const TEXT = {
     indexNoPh: 'e.g. PHY-101 (Auto if blank)',
     className: 'Selected Physical Class / Batch',
     classNamePh: 'Select a class from top dropdown',
-    whatsapp: 'Parent / Student WhatsApp',
+    whatsapp: 'Parent / Student Phone (SMS & WA)',
     whatsappPh: '0771234567',
     addStudentBtn: 'Register Physical Student',
     addingBtn: 'Adding...',
@@ -54,6 +54,7 @@ const TEXT = {
     // Fast Attendance & QR Check-in
     fastAttTitle: 'Fast Class Attendance (QR Scan & Quick ID Check-in)',
     fastAttDesc: 'Set today’s date & lesson topic once, then scan Student QR cards or type Student ID + Enter to mark Present instantly.',
+    autoSmsLabel: 'Auto Parent SMS',
     sessionDateLabel: 'Session Date',
     sessionTopicLabel: 'Today’s Lesson / Topic',
     sessionTopicPh: 'e.g. Mechanics - Past Paper 04',
@@ -67,13 +68,17 @@ const TEXT = {
     topicRequiredAlert: 'Please enter Today’s Lesson / Topic first before marking attendance.',
     studentNotFoundMsg: (q: string) => `No student found matching "${q}" in this class.`,
     alreadyMarkedMsg: (name: string, id: string) => `${name} (${id}) is already marked Present for this date!`,
-    markedPresentMsg: (name: string, id: string) => `✅ ${name} (${id}) marked PRESENT!`,
-    confirmMarkRestAbsent: (count: number) => `Mark remaining ${count} unmarked student(s) as ABSENT for this session?`,
-    markedRestAbsentDone: (count: number) => `Marked ${count} remaining student(s) as Absent.`,
+    markedPresentMsg: (name: string, id: string, smsNote: string) =>
+      `✅ ${name} (${id}) marked PRESENT!${smsNote}`,
+    confirmMarkRestAbsent: (count: number) =>
+      `Mark remaining ${count} unmarked student(s) as ABSENT for this session?`,
+    markedRestAbsentDone: (count: number, smsNote: string) =>
+      `Marked ${count} remaining student(s) as Absent.${smsNote}`,
     noUnmarkedLeft: 'All students in this class already have an attendance record for this date!',
-    camNotSupported: 'Live camera QR scanning is supported on Chrome/Android/Edge browsers. On iPhone/Mac Safari, you can use the Quick ID box or a USB QR scanner.',
+    camNotSupported:
+      'Live camera QR scanning is supported on Chrome/Android/Edge browsers. On iPhone/Mac Safari, you can use the Quick ID box or a USB QR scanner.',
 
-    // Attendance History (Read/Delete only)
+    // Attendance History
     attHistoryTitle: 'Recorded Attendance Logs',
     noAttLogs: 'No attendance recorded yet.',
     present: 'Present',
@@ -144,7 +149,7 @@ const TEXT = {
     indexNoPh: 'உதா: PHY-101 (தானாக உருவாக்க காலியாக விடவும்)',
     className: 'தேர்ந்தெடுக்கப்பட்ட நேரடி வகுப்பு',
     classNamePh: 'மேலே உள்ள பட்டியலில் வகுப்பைத் தேர்ந்தெடுக்கவும்',
-    whatsapp: 'பெற்றோர் / மாணவர் WhatsApp',
+    whatsapp: 'பெற்றோர் / மாணவர் இலக்கம் (SMS & WA)',
     whatsappPh: '0771234567',
     addStudentBtn: 'மாணவரைப் பதிவு செய்',
     addingBtn: 'சேர்க்கப்படுகிறது...',
@@ -165,6 +170,7 @@ const TEXT = {
     // Fast Attendance & QR Check-in
     fastAttTitle: 'விரைவு வருகைப் பதிவு (QR Scan & Quick ID Check-in)',
     fastAttDesc: 'இன்றைய திகதி மற்றும் பாடத் தலைப்பை ஒருமுறை உள்ளிட்டு, மாணவர் QR அட்டையை ஸ்கேன் செய்யவும் அல்லது ID ஐ உள்ளிட்டு Enter அழுத்தவும்.',
+    autoSmsLabel: 'Auto Parent SMS',
     sessionDateLabel: 'வகுப்புத் திகதி',
     sessionTopicLabel: 'இன்றைய பாடம் / தலைப்பு',
     sessionTopicPh: 'உதா: பொறியியல் - வினாத்தாள் 04',
@@ -178,11 +184,15 @@ const TEXT = {
     topicRequiredAlert: 'வருகை பதிவு செய்வதற்கு முன் இன்றைய பாடம் / தலைப்பை உள்ளிடவும்.',
     studentNotFoundMsg: (q: string) => `"${q}" என்ற ஐடி கொண்ட மாணவர் இந்த வகுப்பில் இல்லை.`,
     alreadyMarkedMsg: (name: string, id: string) => `${name} (${id}) ஏற்கனவே இன்றைய வருகையில் பதிவு செய்யப்பட்டுள்ளார்!`,
-    markedPresentMsg: (name: string, id: string) => `✅ ${name} (${id}) - சமூகம் (PRESENT) பதிவு செய்யப்பட்டது!`,
-    confirmMarkRestAbsent: (count: number) => `வருகை பதிவு செய்யப்படாத மீதமுள்ள ${count} மாணவர்களையும் சமூகமில்லை (ABSENT) எனப் பதிவு செய்யவா?`,
-    markedRestAbsentDone: (count: number) => `மீதமுள்ள ${count} மாணவர்கள் Absent எனப் பதிவு செய்யப்பட்டனர்.`,
+    markedPresentMsg: (name: string, id: string, smsNote: string) =>
+      `✅ ${name} (${id}) - சமூகம் (PRESENT) பதிவு செய்யப்பட்டது!${smsNote}`,
+    confirmMarkRestAbsent: (count: number) =>
+      `வருகை பதிவு செய்யப்படாத மீதமுள்ள ${count} மாணவர்களையும் சமூகமில்லை (ABSENT) எனப் பதிவு செய்யவா?`,
+    markedRestAbsentDone: (count: number, smsNote: string) =>
+      `மீதமுள்ள ${count} மாணவர்கள் Absent எனப் பதிவு செய்யப்பட்டனர்.${smsNote}`,
     noUnmarkedLeft: 'இந்த வகுப்பில் உள்ள அனைத்து மாணவர்களுக்கும் இன்றைய வருகை ஏற்கனவே பதிவு செய்யப்பட்டுள்ளது!',
-    camNotSupported: 'கெமரா QR ஸ்கேனர் Chrome/Android உலாவிகளில் நேரடியாக இயங்கும். மற்ற சாதனங்களில் Quick ID உள்ளீட்டைப் பயன்படுத்தலாம்.',
+    camNotSupported:
+      'கெமரா QR ஸ்கேனர் Chrome/Android உலாவிகளில் நேரடியாக இயங்கும். மற்ற சாதனங்களில் Quick ID உள்ளீட்டைப் பயன்படுத்தலாம்.',
 
     // Attendance History
     attHistoryTitle: 'பதிவு செய்யப்பட்ட வருகை விபரம்',
@@ -285,6 +295,9 @@ export default function PhysicalClassTab({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedStudent, setSelectedStudent] = useState<any | null>(null);
 
+  // Auto SMS Toggle
+  const [autoSmsEnabled, setAutoSmsEnabled] = useState(true);
+
   // Fast Check-in & QR Scanner State
   const [sessionDate, setSessionDate] = useState(todayIso);
   const [sessionTopic, setSessionTopic] = useState('');
@@ -323,7 +336,6 @@ export default function PhysicalClassTab({
   const [teacherRemark, setTeacherRemark] = useState('');
   const [isSavingMarks, setIsSavingMarks] = useState(false);
 
-  // Sync form className, reset selected student, and reload list whenever top dropdown course changes
   useEffect(() => {
     stopCameraScanner();
     setClassName(course?.title || '');
@@ -335,7 +347,6 @@ export default function PhysicalClassTab({
     fetchPhysicalStudents();
   }, [course?.id, course?.title]);
 
-  // Fetch which students already have attendance marked on sessionDate
   useEffect(() => {
     if (students.length > 0 && sessionDate) {
       fetchSessionMarkedStudents(students, sessionDate);
@@ -399,6 +410,31 @@ export default function PhysicalClassTab({
     }
   };
 
+  // Send SMS via Next.js Serverless API Route (/api/send-sms)
+  const triggerParentSms = async (
+    recipients: Array<{ phone: string; message: string; studentName?: string }>
+  ): Promise<string> => {
+    if (!autoSmsEnabled || recipients.length === 0) return '';
+
+    try {
+      const res = await fetch('/api/send-sms', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ recipients })
+      });
+      const json = await res.json();
+      if (json?.ok && json.sentCount > 0) {
+        return ` | 📩 Parent SMS Sent (${json.sentCount})`;
+      }
+      if (json?.errors?.length > 0) {
+        return ` | ⚠️ SMS Error: ${json.errors[0]}`;
+      }
+      return ' | ⚠️ No valid phone for SMS';
+    } catch {
+      return ' | ⚠️ SMS Network Error';
+    }
+  };
+
   const processQuickCheckIn = async (rawCode: string) => {
     const clean = rawCode.trim();
     if (!clean) return;
@@ -444,15 +480,32 @@ export default function PhysicalClassTab({
 
     if (!error && data) {
       setTodayMarkedIds((prev) => new Set(prev).add(matchedStudent.id));
-      setQuickStatusBanner({
-        type: 'success',
-        text: t.markedPresentMsg(matchedStudent.full_name, matchedStudent.index_number)
-      });
       playBeep(true);
 
       if (selectedStudent?.id === matchedStudent.id) {
         setAttendanceLogs((prev) => [data, ...prev]);
       }
+
+      const timeStr = new Date().toLocaleTimeString('en-US', {
+        timeZone: 'Asia/Colombo',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+
+      const smsText = `SCIENCE HUB: ${matchedStudent.full_name} (${matchedStudent.index_number}) attended ${matchedStudent.class_name} (${sessionTopic.trim()}) on ${sessionDate} at ${timeStr}.`;
+
+      const smsNote = await triggerParentSms([
+        {
+          phone: matchedStudent.whatsapp_number,
+          message: smsText,
+          studentName: matchedStudent.full_name
+        }
+      ]);
+
+      setQuickStatusBanner({
+        type: 'success',
+        text: t.markedPresentMsg(matchedStudent.full_name, matchedStudent.index_number, smsNote)
+      });
     } else {
       setQuickStatusBanner({
         type: 'error',
@@ -504,14 +557,24 @@ export default function PhysicalClassTab({
         unmarkedStudents.forEach((s) => next.add(s.id));
         return next;
       });
-      setQuickStatusBanner({
-        type: 'success',
-        text: t.markedRestAbsentDone(unmarkedStudents.length)
-      });
+
       if (selectedStudent) {
         const matchedLog = data.find((d) => d.student_id === selectedStudent.id);
         if (matchedLog) setAttendanceLogs((prev) => [matchedLog, ...prev]);
       }
+
+      const smsRecipients = unmarkedStudents.map((stu) => ({
+        phone: stu.whatsapp_number,
+        studentName: stu.full_name,
+        message: `SCIENCE HUB: Notice! ${stu.full_name} (${stu.index_number}) is ABSENT for ${stu.class_name} (${sessionTopic.trim()}) on ${sessionDate}.`
+      }));
+
+      const smsNote = await triggerParentSms(smsRecipients);
+
+      setQuickStatusBanner({
+        type: 'success',
+        text: t.markedRestAbsentDone(unmarkedStudents.length, smsNote)
+      });
     }
     setIsQuickMarking(false);
   };
@@ -1107,7 +1170,6 @@ export default function PhysicalClassTab({
 
   const analytics = selectedStudent ? getAnalytics() : null;
 
-  // Live percentage preview while typing marks
   const livePct =
     marksObtained !== '' && Number(totalMarks) > 0
       ? Math.round((Number(marksObtained) / Number(totalMarks)) * 100)
@@ -1144,10 +1206,27 @@ export default function PhysicalClassTab({
             <p className="text-[11px] text-slate-400 mt-0.5">{t.fastAttDesc}</p>
           </div>
 
-          <div className="flex items-center gap-2 text-[11px] font-bold">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+            {/* Auto Parent SMS Switch */}
+            <button
+              type="button"
+              onClick={() => setAutoSmsEnabled((prev) => !prev)}
+              className={`px-3 py-1 rounded-xl border flex items-center gap-1.5 transition cursor-pointer ${
+                autoSmsEnabled
+                  ? 'bg-blue-500/15 border-blue-500/40 text-blue-300'
+                  : 'bg-slate-800 border-slate-700 text-slate-400'
+              }`}
+            >
+              <MessageSquare className="w-3.5 h-3.5" />
+              <span>
+                {t.autoSmsLabel}: {autoSmsEnabled ? 'ON' : 'OFF'}
+              </span>
+            </button>
+
             <span className="px-3 py-1 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
               Marked ({sessionDate}): {todayMarkedIds.size} / {students.length}
             </span>
+
             {students.length > 0 && todayMarkedIds.size < students.length && (
               <button
                 type="button"
@@ -1541,7 +1620,7 @@ export default function PhysicalClassTab({
                             type="date"
                             value={examDate}
                             onChange={(e) => setExamDate(e.target.value)}
-                            className="w-full bg-[#070b14] border border-slate-700 focus:border-amber-500/60 outline-none rounded-xl px-3 py-2.5 text-xs text-white"
+                            className="w-full bg-[#070b14] border border-slate-700 focus:border-amber-500/60 outline-none rounded-xl px-3.5 py-2.5 text-xs text-white"
                             required
                           />
                         </div>
