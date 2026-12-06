@@ -280,10 +280,7 @@ export default function PhysicalClassTab({
   const t = TEXT[lang];
   const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Colombo' });
 
-  // Inner Sub-Tab Navigation ('sessions' vs 'students')
   const [activeInnerTab, setActiveInnerTab] = useState('sessions' as InnerTab);
-
-  // Collapsible & Filterable Session Report State (Collapsed by default)
   const [isSessionReportOpen, setIsSessionReportOpen] = useState(false);
   const [reportFilter, setReportFilter] = useState('all' as ReportFilter);
 
@@ -312,13 +309,19 @@ export default function PhysicalClassTab({
   const [quickStatusBanner, setQuickStatusBanner] = useState(
     null as { type: 'success' | 'warn' | 'error'; text: string } | null
   );
-  const [sessionAttendanceMap, setSessionAttendanceMap] = useState(() => new Map<string, any>());
+  const [sessionAttendanceMap, setSessionAttendanceMap] = useState(() => new Map());
+
+  const studentsRef = useRef([] as any[]);
+  const activeSessionRef = useRef(null as any);
+  const sessionAttendanceMapRef = useRef(new Map());
+  const autoSmsEnabledRef = useRef(true);
+  const processingCodesRef = useRef(new Set());
 
   const [isScanningCam, setIsScanningCam] = useState(false);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const scanIntervalRef = useRef<any>(null);
+  const videoRef = useRef(null as any);
+  const scanIntervalRef = useRef(null as any);
   const lastScannedCodeRef = useRef({ code: '', time: 0 });
-  const quickInputRef = useRef<HTMLInputElement | null>(null);
+  const quickInputRef = useRef(null as any);
 
   const [fullName, setFullName] = useState('');
   const [indexNumber, setIndexNumber] = useState('');
@@ -338,6 +341,22 @@ export default function PhysicalClassTab({
   const [isSavingMarks, setIsSavingMarks] = useState(false);
 
   const activeSession = sessions.find((s: any) => s.id === selectedSessionId) || null;
+
+  useEffect(() => {
+    studentsRef.current = students;
+  }, [students]);
+
+  useEffect(() => {
+    activeSessionRef.current = activeSession;
+  }, [activeSession]);
+
+  useEffect(() => {
+    sessionAttendanceMapRef.current = sessionAttendanceMap;
+  }, [sessionAttendanceMap]);
+
+  useEffect(() => {
+    autoSmsEnabledRef.current = autoSmsEnabled;
+  }, [autoSmsEnabled]);
 
   useEffect(() => {
     stopCameraScanner();
@@ -420,7 +439,7 @@ export default function PhysicalClassTab({
       .select('*')
       .eq('session_id', sessionId);
 
-    const map = new Map<string, any>();
+    const map = new Map();
     (data || []).forEach((row: any) => {
       map.set(row.student_id, row);
     });
@@ -536,7 +555,8 @@ export default function PhysicalClassTab({
   const triggerParentSms = async (
     recipients: Array<{ phone: string; message: string; studentName?: string }>
   ): Promise<string> => {
-    if (!autoSmsEnabled || recipients.length === 0) return '';
+    if (!autoSmsEnabledRef.current) return ' | 🔕 Auto SMS is OFF';
+    if (recipients.length === 0) return '';
 
     try {
       const res = await fetch('/api/send-sms', {
@@ -561,17 +581,23 @@ export default function PhysicalClassTab({
     const clean = rawCode.trim();
     if (!clean) return;
 
-    if (!activeSession) {
+    const currentSession = activeSessionRef.current;
+    const currentStudents = studentsRef.current;
+    const currentAttMap = sessionAttendanceMapRef.current;
+
+    if (!currentSession) {
       setQuickStatusBanner({ type: 'warn', text: t.sessionRequiredAlert });
       playBeep(false);
       return;
     }
 
     const lower = clean.toLowerCase();
+    if (processingCodesRef.current.has(lower)) return;
+
     const matchedStudent =
-      students.find((s: any) => s.index_number?.toLowerCase() === lower) ||
-      students.find((s: any) => s.index_number?.toLowerCase().endsWith(`-${lower}`)) ||
-      students.find((s: any) => s.full_name?.toLowerCase() === lower);
+      currentStudents.find((s: any) => s.index_number?.toLowerCase() === lower) ||
+      currentStudents.find((s: any) => s.index_number?.toLowerCase().endsWith(`-${lower}`)) ||
+      currentStudents.find((s: any) => s.full_name?.toLowerCase() === lower);
 
     if (!matchedStudent) {
       setQuickStatusBanner({ type: 'error', text: t.studentNotFoundMsg(clean) });
@@ -579,7 +605,7 @@ export default function PhysicalClassTab({
       return;
     }
 
-    const existingRecord = sessionAttendanceMap.get(matchedStudent.id);
+    const existingRecord = currentAttMap.get(matchedStudent.id);
     if (existingRecord && existingRecord.status === 'Present') {
       setQuickStatusBanner({
         type: 'warn',
@@ -589,83 +615,93 @@ export default function PhysicalClassTab({
       return;
     }
 
+    processingCodesRef.current.add(lower);
     setIsQuickMarking(true);
 
-    let savedRow: any = null;
-    let saveError: any = null;
+    try {
+      let savedRow: any = null;
+      let saveError: any = null;
 
-    if (existingRecord) {
-      const { data, error } = await supabase
-        .from('physical_attendance')
-        .update({
-          status: 'Present',
-          class_topic: activeSession.class_topic,
-          attendance_date: activeSession.session_date
-        })
-        .eq('id', existingRecord.id)
-        .select()
-        .single();
-      savedRow = data;
-      saveError = error;
-    } else {
-      const { data, error } = await supabase
-        .from('physical_attendance')
-        .insert([{
-          session_id: activeSession.id,
-          student_id: matchedStudent.id,
-          class_topic: activeSession.class_topic,
-          attendance_date: activeSession.session_date,
-          status: 'Present'
-        }])
-        .select()
-        .single();
-      savedRow = data;
-      saveError = error;
-    }
-
-    if (!saveError && savedRow) {
-      setSessionAttendanceMap((prev: Map<string, any>) => {
-        const next = new Map(prev);
-        next.set(matchedStudent.id, savedRow);
-        return next;
-      });
-      playBeep(true);
-
-      if (selectedStudent?.id === matchedStudent.id) {
-        await loadStudentRecords(matchedStudent, false);
+      if (existingRecord) {
+        const { data, error } = await supabase
+          .from('physical_attendance')
+          .update({
+            status: 'Present',
+            class_topic: currentSession.class_topic,
+            attendance_date: currentSession.session_date
+          })
+          .eq('id', existingRecord.id)
+          .select()
+          .single();
+        savedRow = data;
+        saveError = error;
+      } else {
+        const { data, error } = await supabase
+          .from('physical_attendance')
+          .insert([{
+            session_id: currentSession.id,
+            student_id: matchedStudent.id,
+            class_topic: currentSession.class_topic,
+            attendance_date: currentSession.session_date,
+            status: 'Present'
+          }])
+          .select()
+          .single();
+        savedRow = data;
+        saveError = error;
       }
 
-      const timeStr = new Date().toLocaleTimeString('en-US', {
-        timeZone: 'Asia/Colombo',
-        hour: '2-digit',
-        minute: '2-digit'
-      });
+      if (!saveError && savedRow) {
+        setSessionAttendanceMap((prev) => {
+          const next = new Map(prev);
+          next.set(matchedStudent.id, savedRow);
+          sessionAttendanceMapRef.current = next;
+          return next;
+        });
+        playBeep(true);
 
-      const smsText = `SCIENCE HUB - JAFFNA\n[PRESENT] Attendance Alert\n\nDear Parent,\nYour child ${matchedStudent.full_name} (${matchedStudent.index_number}) has attended today's physical class.\n\n- Class: ${matchedStudent.class_name}\n- Topic: ${activeSession.class_topic}\n- Date: ${activeSession.session_date}\n- Time: ${timeStr}\n\nThank you!`;
-
-      const smsNote = await triggerParentSms([
-        {
-          phone: matchedStudent.whatsapp_number,
-          message: smsText,
-          studentName: matchedStudent.full_name
+        if (selectedStudent?.id === matchedStudent.id) {
+          await loadStudentRecords(matchedStudent, false);
         }
-      ]);
 
-      setQuickStatusBanner({
-        type: 'success',
-        text: t.markedPresentMsg(matchedStudent.full_name, matchedStudent.index_number, smsNote)
-      });
-    } else {
-      setQuickStatusBanner({
-        type: 'error',
-        text: 'Error: ' + (saveError?.message || 'Failed to save')
-      });
-      playBeep(false);
+        const timeStr = new Date().toLocaleTimeString('en-US', {
+          timeZone: 'Asia/Colombo',
+          hour: '2-digit',
+          minute: '2-digit'
+        });
+
+        const smsText = `SCIENCE HUB - JAFFNA\n[PRESENT] Attendance Alert\n\nDear Parent,\nYour child ${matchedStudent.full_name} (${matchedStudent.index_number}) has attended today's physical class.\n\n- Class: ${matchedStudent.class_name}\n- Topic: ${currentSession.class_topic}\n- Date: ${currentSession.session_date}\n- Time: ${timeStr}\n\nThank you!`;
+
+        setQuickStatusBanner({
+          type: 'success',
+          text: t.markedPresentMsg(matchedStudent.full_name, matchedStudent.index_number, ' | ⏳ Sending SMS...')
+        });
+
+        const smsNote = await triggerParentSms([
+          {
+            phone: matchedStudent.whatsapp_number,
+            message: smsText,
+            studentName: matchedStudent.full_name
+          }
+        ]);
+
+        setQuickStatusBanner({
+          type: 'success',
+          text: t.markedPresentMsg(matchedStudent.full_name, matchedStudent.index_number, smsNote)
+        });
+      } else {
+        setQuickStatusBanner({
+          type: 'error',
+          text: 'Error: ' + (saveError?.message || 'Failed to save')
+        });
+        playBeep(false);
+      }
+    } finally {
+      processingCodesRef.current.delete(lower);
+      setIsQuickMarking(false);
+      setQuickIdInput('');
+      quickInputRef.current?.focus();
     }
-
-    setIsQuickMarking(false);
-    setQuickIdInput('');
-    quickInputRef.current?.focus();
   };
 
   const handleQuickFormSubmit = async (e: React.FormEvent) => {
@@ -702,9 +738,10 @@ export default function PhysicalClassTab({
       .select();
 
     if (!error && data) {
-      setSessionAttendanceMap((prev: Map<string, any>) => {
+      setSessionAttendanceMap((prev) => {
         const next = new Map(prev);
         data.forEach((row: any) => next.set(row.student_id, row));
+        sessionAttendanceMapRef.current = next;
         return next;
       });
 
@@ -742,9 +779,10 @@ export default function PhysicalClassTab({
         .single();
 
       if (data) {
-        setSessionAttendanceMap((prev: Map<string, any>) => {
+        setSessionAttendanceMap((prev) => {
           const next = new Map(prev);
           next.set(stu.id, data);
+          sessionAttendanceMapRef.current = next;
           return next;
         });
       }
@@ -762,9 +800,10 @@ export default function PhysicalClassTab({
         .single();
 
       if (data) {
-        setSessionAttendanceMap((prev: Map<string, any>) => {
+        setSessionAttendanceMap((prev) => {
           const next = new Map(prev);
           next.set(stu.id, data);
+          sessionAttendanceMapRef.current = next;
           return next;
         });
       }
@@ -1221,7 +1260,6 @@ export default function PhysicalClassTab({
 
   return (
     <div className="space-y-6">
-      {/* Top Header + Sub-Tab Switcher */}
       <div className="bg-[#0c1322] border border-slate-800/80 p-5 sm:p-6 rounded-3xl flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xl">
         <div className="flex items-center gap-3.5">
           <div className="w-11 h-11 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center flex-shrink-0">
@@ -1240,7 +1278,6 @@ export default function PhysicalClassTab({
           </div>
         </div>
 
-        {/* 2 Sub-Tabs under Physical Class */}
         <div className="flex items-center gap-2 bg-[#070b14] p-1.5 rounded-2xl border border-slate-800 self-start lg:self-auto">
           <button
             type="button"
@@ -1279,12 +1316,8 @@ export default function PhysicalClassTab({
         </div>
       </div>
 
-      {/* =========================================================
-          SUB-TAB 1: SESSIONS & ATTENDANCE
-      ========================================================= */}
       {activeInnerTab === 'sessions' && (
         <div className="space-y-6">
-          {/* Step 1: Create & Save Session */}
           <div className="bg-[#0c1322] border border-purple-500/30 p-6 rounded-3xl space-y-4 shadow-xl">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -1336,7 +1369,6 @@ export default function PhysicalClassTab({
             </form>
           </div>
 
-          {/* Step 2: Active Session + Fast QR / ID Attendance */}
           <div className="bg-[#0c1322] border border-emerald-500/30 p-6 rounded-3xl space-y-5 shadow-xl">
             <div className="bg-[#070b14] border border-slate-800 p-4 rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div className="space-y-1 flex-1">
@@ -1512,10 +1544,8 @@ export default function PhysicalClassTab({
             )}
           </div>
 
-          {/* Step 3: Collapsible & Filterable Saved Session Attendance Report */}
           {activeSession && (
             <div className="bg-[#0c1322] border border-slate-800/80 rounded-3xl shadow-xl overflow-hidden">
-              {/* Clickable Accordion Header Bar */}
               <div
                 onClick={() => setIsSessionReportOpen((prev: boolean) => !prev)}
                 className="p-5 sm:p-6 flex flex-wrap items-center justify-between gap-3 cursor-pointer hover:bg-[#10192d] transition select-none"
@@ -1589,7 +1619,6 @@ export default function PhysicalClassTab({
                 </div>
               </div>
 
-              {/* Expanded Filtered Student List */}
               {isSessionReportOpen && (
                 <div className="border-t border-slate-800 p-5 sm:p-6 bg-[#090f1c]">
                   {reportFilteredStudents.length === 0 ? (
@@ -1654,9 +1683,6 @@ export default function PhysicalClassTab({
         </div>
       )}
 
-      {/* =========================================================
-          SUB-TAB 2: STUDENTS & REPORTS
-      ========================================================= */}
       {activeInnerTab === 'students' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-5 space-y-6">
@@ -2011,7 +2037,6 @@ export default function PhysicalClassTab({
         </div>
       )}
 
-      {/* EDIT SAVED SESSION MODAL */}
       {isEditingSession && activeSession && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
           <form
