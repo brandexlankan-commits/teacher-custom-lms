@@ -492,7 +492,7 @@ export default function PhysicalClassTab({
         minute: '2-digit'
       });
 
-      const smsText = `SCIENCE HUB: ${matchedStudent.full_name} (${matchedStudent.index_number}) attended ${matchedStudent.class_name} (${sessionTopic.trim()}) on ${sessionDate} at ${timeStr}.`;
+      const smsText = `SCIENCE HUB - JAFFNA 🎓\n\nDear Parent,\n${matchedStudent.full_name} (${matchedStudent.index_number}) has attended Physical Class.\n📚 Class: ${matchedStudent.class_name}\n📝 Topic: ${sessionTopic.trim()}\n📅 Date: ${sessionDate} | ⏰ ${timeStr}\n\nவணக்கம்! ${matchedStudent.full_name} (${matchedStudent.index_number}) இன்றைய நேரடி வகுப்பிற்கு சமூகமளித்துள்ளார்.`;
 
       const smsNote = await triggerParentSms([
         {
@@ -566,7 +566,7 @@ export default function PhysicalClassTab({
       const smsRecipients = unmarkedStudents.map((stu) => ({
         phone: stu.whatsapp_number,
         studentName: stu.full_name,
-        message: `SCIENCE HUB: Notice! ${stu.full_name} (${stu.index_number}) is ABSENT for ${stu.class_name} (${sessionTopic.trim()}) on ${sessionDate}.`
+        message: `SCIENCE HUB - JAFFNA ⚠️\n\nDear Parent,\n${stu.full_name} (${stu.index_number}) is ABSENT for today's Physical Class.\n📚 Class: ${stu.class_name}\n📝 Topic: ${sessionTopic.trim()}\n📅 Date: ${sessionDate}\n\nவணக்கம்! ${stu.full_name} (${stu.index_number}) இன்றைய நேரடி வகுப்பிற்கு சமூகமளிக்கவில்லை.`
       }));
 
       const smsNote = await triggerParentSms(smsRecipients);
