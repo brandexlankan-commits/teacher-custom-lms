@@ -6,10 +6,13 @@ import {
   Users, Plus, Trash2, Award, Printer,
   Search, Loader2, ClipboardList,
   Send, QrCode, Zap, Camera,
-  UserX, MessageSquare, Edit3, Save, X, BookOpen, Check
+  UserX, MessageSquare, Edit3, Save, X, BookOpen, Check,
+  CalendarDays, ChevronDown, ChevronUp
 } from 'lucide-react';
 
 type Lang = 'en' | 'ta';
+type InnerTab = 'sessions' | 'students';
+type ReportFilter = 'all' | 'Present' | 'Absent' | 'Unmarked';
 
 interface PhysicalClassTabProps {
   lang: Lang;
@@ -21,7 +24,10 @@ interface PhysicalClassTabProps {
 const TEXT = {
   en: {
     headerTitle: 'Physical Class Students & Manual Reports',
-    headerDesc: 'Create & save class sessions, mark fast QR/ID attendance & paper marks, and share visual Parent Reports via WhatsApp.',
+    headerDesc: 'Manage lesson sessions & QR/ID attendance, or register physical students and send visual Parent Reports.',
+    tabSessions: 'Sessions & Attendance',
+    tabStudents: 'Students & Reports',
+
     addStudentTitle: 'Add Physical Class Student',
     fullName: 'Student Full Name',
     fullNamePh: 'e.g. Kavishka Perera',
@@ -83,7 +89,8 @@ const TEXT = {
       'Live camera QR scanning is supported on Chrome/Android/Edge browsers. On iPhone/Mac Safari, you can use the Quick ID box or a USB QR scanner.',
 
     sessionReportTitle: 'Saved Session Attendance Report',
-    sessionReportDesc: 'View Present and Absent students for the selected session. Click any status badge to toggle.',
+    sessionReportDesc: 'Click here or click Present / Absent badges to view and toggle student attendance.',
+    noFilteredStudents: 'No students found under this filter.',
 
     attHistoryTitle: 'Recorded Attendance Logs',
     noAttLogs: 'No attendance recorded yet.',
@@ -132,7 +139,10 @@ const TEXT = {
   },
   ta: {
     headerTitle: 'நேரடி வகுப்பு (Physical Class) மாணவர்கள் & அறிக்கைகள்',
-    headerDesc: 'நேரடி வகுப்பு அமர்வுகளை (Sessions) உருவாக்கி, QR/ID மூலம் வருகை மற்றும் பரீட்சைப் புள்ளிகளை உள்ளிட்டு WhatsApp மூலம் அறிக்கையை அனுப்பவும்.',
+    headerDesc: 'நேரடி வகுப்பு அமர்வுகளை உருவாக்கி வருகை பதிவு செய்யவும் அல்லது மாணவர்களைப் பதிவு செய்து பெற்றோர் அறிக்கைகளை அனுப்பவும்.',
+    tabSessions: 'வகுப்பு அமர்வுகள் & வருகை',
+    tabStudents: 'மாணவர்கள் & அறிக்கைகள்',
+
     addStudentTitle: 'நேரடி வகுப்பு மாணவரைச் சேர்',
     fullName: 'மாணவர் முழுப் பெயர்',
     fullNamePh: 'உதா: கவிஷ்க பெரேரா',
@@ -194,7 +204,8 @@ const TEXT = {
       'கெமரா QR ஸ்கேனர் Chrome/Android உலாவிகளில் நேரடியாக இயங்கும். மற்ற சாதனங்களில் Quick ID உள்ளீட்டைப் பயன்படுத்தலாம்.',
 
     sessionReportTitle: 'அமர்வு வருகை அறிக்கை (Session Attendance Report)',
-    sessionReportDesc: 'தேர்ந்தெடுக்கப்பட்ட அமர்விற்கு வருகை தந்த மற்றும் வராத மாணவர்களின் விபரம்.',
+    sessionReportDesc: 'மாணவர்களின் வருகை விபரங்களைப் பார்க்க இதையோ அல்லது Present / Absent பொத்தான்களையோ கிளிக் செய்யவும்.',
+    noFilteredStudents: 'இந்தப் பிரிவில் மாணவர்கள் எவரும் இல்லை.',
 
     attHistoryTitle: 'பதிவு செய்யப்பட்ட வருகை விபரம்',
     noAttLogs: 'இதுவரை வருகைப் பதிவுகள் எதுவும் இல்லை.',
@@ -269,6 +280,13 @@ export default function PhysicalClassTab({
   const t = TEXT[lang];
   const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Colombo' });
 
+  // Inner Sub-Tab Navigation ('sessions' vs 'students')
+  const [activeInnerTab, setActiveInnerTab] = useState('sessions' as InnerTab);
+
+  // Collapsible & Filterable Session Report State (Collapsed by default)
+  const [isSessionReportOpen, setIsSessionReportOpen] = useState(false);
+  const [reportFilter, setReportFilter] = useState('all' as ReportFilter);
+
   const [students, setStudents] = useState([] as any[]);
   const [loadingStudents, setLoadingStudents] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -329,6 +347,8 @@ export default function PhysicalClassTab({
     setMarksLogs([]);
     setSearchQuery('');
     setQuickStatusBanner(null);
+    setIsSessionReportOpen(false);
+    setReportFilter('all');
     fetchPhysicalStudents();
     fetchSavedSessions();
   }, [course?.id, course?.title]);
@@ -469,7 +489,7 @@ export default function PhysicalClassTab({
       await fetchSavedSessions(activeSession.id);
       await fetchSessionAttendance(activeSession.id);
       if (selectedStudent) {
-        await loadStudentRecords(selectedStudent);
+        await loadStudentRecords(selectedStudent, false);
       }
       setQuickStatusBanner({
         type: 'success',
@@ -490,7 +510,7 @@ export default function PhysicalClassTab({
     const { error } = await supabase.from('physical_sessions').delete().eq('id', activeSession.id);
     if (!error) {
       await fetchSavedSessions();
-      if (selectedStudent) await loadStudentRecords(selectedStudent);
+      if (selectedStudent) await loadStudentRecords(selectedStudent, false);
       setQuickStatusBanner({ type: 'warn', text: 'Session deleted.' });
     }
   };
@@ -612,7 +632,7 @@ export default function PhysicalClassTab({
       playBeep(true);
 
       if (selectedStudent?.id === matchedStudent.id) {
-        await loadStudentRecords(matchedStudent);
+        await loadStudentRecords(matchedStudent, false);
       }
 
       const timeStr = new Date().toLocaleTimeString('en-US', {
@@ -689,7 +709,7 @@ export default function PhysicalClassTab({
       });
 
       if (selectedStudent) {
-        await loadStudentRecords(selectedStudent);
+        await loadStudentRecords(selectedStudent, false);
       }
 
       const smsRecipients = unmarkedStudents.map((stu: any) => ({
@@ -751,7 +771,7 @@ export default function PhysicalClassTab({
     }
 
     if (selectedStudent?.id === stu.id) {
-      await loadStudentRecords(stu);
+      await loadStudentRecords(stu, false);
     }
   };
 
@@ -908,8 +928,11 @@ export default function PhysicalClassTab({
     cardWindow.document.close();
   };
 
-  const loadStudentRecords = async (student: any) => {
+  const loadStudentRecords = async (student: any, switchToStudentsTab = true) => {
     setSelectedStudent(student);
+    if (switchToStudentsTab) {
+      setActiveInnerTab('students');
+    }
     setLoadingRecords(true);
 
     const [{ data: att }, { data: mrk }] = await Promise.all([
@@ -953,7 +976,7 @@ export default function PhysicalClassTab({
       setFullName('');
       setIndexNumber('');
       setWhatsappNumber('');
-      loadStudentRecords(data);
+      loadStudentRecords(data, true);
       if (onRefreshCourse) await onRefreshCourse();
     } else {
       alert('Error adding student: ' + (error?.message || 'Unknown error'));
@@ -1174,689 +1197,821 @@ export default function PhysicalClassTab({
 
   const presentCount = students.filter((s: any) => sessionAttendanceMap.get(s.id)?.status === 'Present').length;
   const absentCount = students.filter((s: any) => sessionAttendanceMap.get(s.id)?.status === 'Absent').length;
+  const unmarkedCount = Math.max(0, students.length - presentCount - absentCount);
+
+  const reportFilteredStudents = students.filter((s: any) => {
+    const st = sessionAttendanceMap.get(s.id)?.status;
+    if (reportFilter === 'Present') return st === 'Present';
+    if (reportFilter === 'Absent') return st === 'Absent';
+    if (reportFilter === 'Unmarked') return !st;
+    return true;
+  });
+
+  const handleSelectReportFilter = (e: React.MouseEvent, filter: ReportFilter) => {
+    e.stopPropagation();
+    if (isSessionReportOpen && reportFilter === filter) {
+      setIsSessionReportOpen(false);
+    } else {
+      setReportFilter(filter);
+      setIsSessionReportOpen(true);
+    }
+  };
+
   const analytics = selectedStudent ? getStudentAnalytics() : null;
 
   return (
     <div className="space-y-6">
-      <div className="bg-[#0c1322] border border-slate-800/80 p-6 rounded-3xl flex flex-wrap items-center justify-between gap-4 shadow-xl">
+      {/* Top Header + Sub-Tab Switcher */}
+      <div className="bg-[#0c1322] border border-slate-800/80 p-5 sm:p-6 rounded-3xl flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xl">
         <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center">
+          <div className="w-11 h-11 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center flex-shrink-0">
             <ClipboardList className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-white">{t.headerTitle}</h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base font-bold text-white">{t.headerTitle}</h2>
+              {course?.title && (
+                <span className="px-2.5 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[11px] font-bold">
+                  {course.title}
+                </span>
+              )}
+            </div>
             <p className="text-xs text-slate-400 mt-0.5">{t.headerDesc}</p>
           </div>
         </div>
-        {course?.title && (
-          <span className="px-3.5 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-bold">
-            {course.title}
-          </span>
-        )}
-      </div>
 
-      <div className="bg-[#0c1322] border border-purple-500/30 p-6 rounded-3xl space-y-4 shadow-xl">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="text-sm font-bold text-white flex items-center gap-2">
-              <Plus className="w-4 h-4 text-purple-400" />
-              <span>{t.createSessionTitle}</span>
-            </h3>
-            <p className="text-xs text-slate-400 mt-0.5">{t.createSessionDesc}</p>
-          </div>
-          <span className="text-xs font-mono text-purple-400 bg-purple-500/10 px-3 py-1 rounded-xl border border-purple-500/20">
-            Saved Sessions: {sessions.length}
-          </span>
-        </div>
-
-        <form onSubmit={handleCreateSession} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-          <div className="md:col-span-3">
-            <label className="text-[11px] font-semibold text-slate-300 block mb-1">{t.sessionDateLabel}</label>
-            <input
-              type="date"
-              value={newSessionDate}
-              onChange={(e) => setNewSessionDate(e.target.value)}
-              className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white"
-              required
-            />
-          </div>
-
-          <div className="md:col-span-6">
-            <label className="text-[11px] font-semibold text-slate-300 block mb-1">{t.sessionTopicLabel}</label>
-            <input
-              type="text"
-              placeholder={t.sessionTopicPh}
-              value={newSessionTopic}
-              onChange={(e) => setNewSessionTopic(e.target.value)}
-              className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
-              required
-            />
-          </div>
-
-          <div className="md:col-span-3">
-            <button
-              type="submit"
-              disabled={isCreatingSession || !course?.title}
-              className="w-full py-2.5 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs transition flex items-center justify-center gap-2 shadow-lg shadow-purple-600/30 cursor-pointer disabled:opacity-50"
-            >
-              {isCreatingSession ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-              <span>{isCreatingSession ? t.creatingSessionBtn : t.createSessionBtn}</span>
-            </button>
-          </div>
-        </form>
-      </div>
-
-      <div className="bg-[#0c1322] border border-emerald-500/30 p-6 rounded-3xl space-y-5 shadow-xl">
-        <div className="bg-[#070b14] border border-slate-800 p-4 rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="space-y-1 flex-1">
-            <label className="text-[11px] font-bold uppercase tracking-wider text-emerald-400 block">
-              {t.activeSessionLabel}
-            </label>
-            {loadingSessions ? (
-              <p className="text-xs text-slate-400">Loading saved sessions...</p>
-            ) : sessions.length === 0 ? (
-              <p className="text-xs text-amber-400">{t.noSavedSessionsYet}</p>
-            ) : (
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <select
-                  value={selectedSessionId}
-                  onChange={(e) => setSelectedSessionId(e.target.value)}
-                  className="bg-[#0c1322] border border-emerald-500/40 rounded-xl px-4 py-2 text-xs font-bold text-white min-w-[260px] cursor-pointer"
-                >
-                  {sessions.map((sess: any) => (
-                    <option key={sess.id} value={sess.id}>
-                      📅 {sess.session_date} — {sess.class_topic}
-                    </option>
-                  ))}
-                </select>
-
-                {activeSession && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={handleOpenEditSession}
-                      className="px-3 py-2 rounded-xl bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/40 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                      <span>{t.editSessionBtn}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={handleDeleteSession}
-                      className="p-2 rounded-xl bg-slate-800 hover:bg-red-600/20 text-slate-400 hover:text-red-400 border border-slate-700 transition cursor-pointer"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setAutoSmsEnabled((prev: boolean) => !prev)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 cursor-pointer ${
-                autoSmsEnabled
-                  ? 'bg-blue-600/20 border-blue-500/40 text-blue-300'
-                  : 'bg-slate-800 border-slate-700 text-slate-400'
-              }`}
-            >
-              <MessageSquare className="w-3.5 h-3.5" />
-              <span>{t.autoSmsLabel}: {autoSmsEnabled ? 'ON' : 'OFF'}</span>
-            </button>
-
-            <span className="px-3.5 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-bold">
-              Marked ({activeSession?.session_date || '—'}): {presentCount} / {students.length}
-            </span>
-
-            <button
-              type="button"
-              disabled={!activeSession || isQuickMarking}
-              onClick={handleMarkRemainingAbsent}
-              className="px-3.5 py-2 rounded-xl bg-red-600/20 hover:bg-red-600 border border-red-500/40 text-red-300 hover:text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-40"
-            >
-              <UserX className="w-3.5 h-3.5" />
-              <span>{t.markRestAbsentBtn}</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Zap className="w-4 h-4 text-amber-400" />
-          <div>
-            <h3 className="text-sm font-bold text-white">{t.fastAttTitle}</h3>
-            <p className="text-xs text-slate-400">{t.fastAttDesc}</p>
-          </div>
-        </div>
-
-        <form onSubmit={handleQuickFormSubmit} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-          <div className="md:col-span-2">
-            <label className="text-[11px] font-semibold text-slate-400 block mb-1">{t.sessionDateLabel}</label>
-            <input
-              type="text"
-              readOnly
-              value={activeSession?.session_date || '—'}
-              className="w-full bg-[#070b14]/70 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-300 font-mono"
-            />
-          </div>
-
-          <div className="md:col-span-4">
-            <label className="text-[11px] font-semibold text-slate-400 block mb-1">{t.sessionTopicLabel}</label>
-            <input
-              type="text"
-              readOnly
-              value={activeSession?.class_topic || 'Create/select a session first'}
-              className="w-full bg-[#070b14]/70 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-emerald-300 font-semibold"
-            />
-          </div>
-
-          <div className="md:col-span-6 flex flex-wrap sm:flex-nowrap items-end gap-2">
-            <div className="flex-1 min-w-[180px]">
-              <label className="text-[11px] font-semibold text-emerald-400 block mb-1">{t.quickIdLabel}</label>
-              <input
-                ref={quickInputRef}
-                type="text"
-                disabled={!activeSession}
-                placeholder={t.quickIdPh}
-                value={quickIdInput}
-                onChange={(e) => setQuickIdInput(e.target.value)}
-                className="w-full bg-[#070b14] border border-emerald-500/40 rounded-xl px-3.5 py-2.5 text-xs text-white disabled:opacity-40"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={!activeSession || isQuickMarking || !quickIdInput.trim()}
-              className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition cursor-pointer disabled:opacity-40 whitespace-nowrap"
-            >
-              {t.markPresentBtn}
-            </button>
-
-            {!isScanningCam ? (
-              <button
-                type="button"
-                disabled={!activeSession}
-                onClick={startCameraScanner}
-                className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-1.5 transition cursor-pointer disabled:opacity-40 whitespace-nowrap"
-              >
-                <Camera className="w-4 h-4" />
-                <span>{t.scanQrCamBtn}</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={stopCameraScanner}
-                className="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs transition cursor-pointer whitespace-nowrap"
-              >
-                {t.stopCamBtn}
-              </button>
-            )}
-          </div>
-        </form>
-
-        {isScanningCam && (
-          <div className="flex justify-center pt-2">
-            <video ref={videoRef} className="w-full max-w-sm rounded-2xl border-2 border-blue-500" />
-          </div>
-        )}
-
-        {quickStatusBanner && (
-          <div
-            className={`p-3.5 rounded-2xl text-xs font-bold flex items-center justify-between gap-2 border ${
-              quickStatusBanner.type === 'success'
-                ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
-                : quickStatusBanner.type === 'warn'
-                ? 'bg-amber-500/15 border-amber-500/30 text-amber-300'
-                : 'bg-red-500/15 border-red-500/30 text-red-300'
+        {/* 2 Sub-Tabs under Physical Class */}
+        <div className="flex items-center gap-2 bg-[#070b14] p-1.5 rounded-2xl border border-slate-800 self-start lg:self-auto">
+          <button
+            type="button"
+            onClick={() => setActiveInnerTab('sessions')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
+              activeInnerTab === 'sessions'
+                ? 'bg-purple-600 text-white shadow-lg shadow-purple-600/25'
+                : 'text-slate-400 hover:text-white'
             }`}
           >
-            <span>{quickStatusBanner.text}</span>
-            <button onClick={() => setQuickStatusBanner(null)} className="text-slate-400 hover:text-white cursor-pointer">
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        )}
+            <CalendarDays className="w-3.5 h-3.5" />
+            <span>{t.tabSessions}</span>
+            <span className="px-1.5 py-0.5 rounded-md bg-black/25 text-[10px] font-mono">
+              {sessions.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              stopCameraScanner();
+              setActiveInnerTab('students');
+            }}
+            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
+              activeInnerTab === 'students'
+                ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-600/25'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <Users className="w-3.5 h-3.5" />
+            <span>{t.tabStudents}</span>
+            <span className="px-1.5 py-0.5 rounded-md bg-black/25 text-[10px] font-mono">
+              {students.length}
+            </span>
+          </button>
+        </div>
       </div>
 
-      {activeSession && (
-        <div className="bg-[#0c1322] border border-slate-800/80 p-6 rounded-3xl space-y-4 shadow-xl">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
-            <div>
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-purple-400" />
-                <span>
-                  {t.sessionReportTitle}: {activeSession.class_topic} ({activeSession.session_date})
-                </span>
-              </h3>
-              <p className="text-xs text-slate-400 mt-0.5">{t.sessionReportDesc}</p>
-            </div>
-
-            <div className="flex items-center gap-2 text-xs font-bold">
-              <span className="px-3 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                Present: {presentCount}
-              </span>
-              <span className="px-3 py-1 rounded-lg bg-red-500/15 text-red-400 border border-red-500/30">
-                Absent: {absentCount}
-              </span>
-              <span className="px-3 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">
-                Unmarked: {Math.max(0, students.length - presentCount - absentCount)}
-              </span>
-            </div>
-          </div>
-
-          {students.length === 0 ? (
-            <p className="text-xs text-slate-500 py-6 text-center">{t.noStudents}</p>
-          ) : (
-            <div className="overflow-x-auto max-h-72 overflow-y-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-slate-800 text-slate-400 text-[11px] uppercase">
-                    <th className="py-2.5 px-3">Student ID</th>
-                    <th className="py-2.5 px-3">Student Name</th>
-                    <th className="py-2.5 px-3">Phone</th>
-                    <th className="py-2.5 px-3 text-right">Session Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/60">
-                  {students.map((stu: any) => {
-                    const rec = sessionAttendanceMap.get(stu.id);
-                    const status = rec?.status;
-
-                    return (
-                      <tr
-                        key={stu.id}
-                        onClick={() => loadStudentRecords(stu)}
-                        className="hover:bg-[#131c31]/70 transition cursor-pointer"
-                      >
-                        <td className="py-2.5 px-3 font-mono text-purple-400 font-bold">{stu.index_number}</td>
-                        <td className="py-2.5 px-3 font-semibold text-white">{stu.full_name}</td>
-                        <td className="py-2.5 px-3 text-slate-400 font-mono">{stu.whatsapp_number}</td>
-                        <td
-                          className="py-2.5 px-3 text-right"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleToggleStudentStatusInReport(stu);
-                          }}
-                        >
-                          {status === 'Present' ? (
-                            <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold text-[11px]">
-                              <Check className="w-3 h-3" /> {t.present}
-                            </span>
-                          ) : status === 'Absent' ? (
-                            <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-red-500/15 text-red-400 border border-red-500/30 font-bold text-[11px]">
-                              <X className="w-3 h-3" /> {t.absent}
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-slate-800 hover:bg-emerald-600/20 text-slate-400 hover:text-emerald-300 border border-slate-700 font-bold text-[11px]">
-                              Unmarked (Click to Mark)
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-5 space-y-6">
-          <form onSubmit={handleAddStudent} className="bg-[#0c1322] border border-slate-800/80 p-6 rounded-3xl space-y-4 shadow-xl">
-            <h3 className="text-sm font-bold text-white flex items-center gap-2">
-              <Plus className="w-4 h-4 text-emerald-400" /> {t.addStudentTitle}
-            </h3>
-
-            <div>
-              <label className="text-[11px] text-slate-300 font-semibold block mb-1">{t.fullName}</label>
-              <input
-                type="text"
-                placeholder={t.fullNamePh}
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
-                required
-              />
-            </div>
-
-            <div>
-              <label className="text-[11px] text-slate-300 font-semibold block mb-1">{t.className}</label>
-              <input
-                type="text"
-                readOnly
-                placeholder={t.classNamePh}
-                value={course?.title || className}
-                className="w-full bg-[#070b14] border border-emerald-500/40 rounded-xl px-4 py-2.5 text-xs text-emerald-300 font-bold"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
+      {/* =========================================================
+          SUB-TAB 1: SESSIONS & ATTENDANCE
+      ========================================================= */}
+      {activeInnerTab === 'sessions' && (
+        <div className="space-y-6">
+          {/* Step 1: Create & Save Session */}
+          <div className="bg-[#0c1322] border border-purple-500/30 p-6 rounded-3xl space-y-4 shadow-xl">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <label className="text-[11px] text-slate-300 font-semibold block mb-1">{t.indexNo}</label>
-                <input
-                  type="text"
-                  placeholder={t.indexNoPh}
-                  value={indexNumber}
-                  onChange={(e) => setIndexNumber(e.target.value)}
-                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white"
-                />
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <Plus className="w-4 h-4 text-purple-400" />
+                  <span>{t.createSessionTitle}</span>
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">{t.createSessionDesc}</p>
               </div>
+              <span className="text-xs font-mono text-purple-400 bg-purple-500/10 px-3 py-1 rounded-xl border border-purple-500/20">
+                Saved Sessions: {sessions.length}
+              </span>
+            </div>
 
-              <div>
-                <label className="text-[11px] text-slate-300 font-semibold block mb-1">{t.whatsapp}</label>
+            <form onSubmit={handleCreateSession} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+              <div className="md:col-span-3">
+                <label className="text-[11px] font-semibold text-slate-300 block mb-1">{t.sessionDateLabel}</label>
                 <input
-                  type="text"
-                  placeholder={t.whatsappPh}
-                  value={whatsappNumber}
-                  onChange={(e) => setWhatsappNumber(e.target.value)}
-                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white"
+                  type="date"
+                  value={newSessionDate}
+                  onChange={(e) => setNewSessionDate(e.target.value)}
+                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white"
                   required
                 />
               </div>
-            </div>
 
-            <button
-              type="submit"
-              disabled={isAddingStudent || !course?.title}
-              className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl transition cursor-pointer disabled:opacity-50"
-            >
-              {isAddingStudent ? t.addingBtn : t.addStudentBtn}
-            </button>
-          </form>
-
-          <div className="bg-[#0c1322] border border-slate-800/80 p-6 rounded-3xl space-y-4 shadow-xl">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <Users className="w-4 h-4 text-purple-400" /> {t.directoryTitle} ({filteredStudents.length})
-              </h3>
-            </div>
-
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                placeholder={t.searchPh}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-[#070b14] border border-slate-700 rounded-xl pl-8 pr-3 py-2 text-xs text-white"
-              />
-            </div>
-
-            {loadingStudents ? (
-              <div className="py-6 text-center text-xs text-slate-400">Loading students...</div>
-            ) : filteredStudents.length === 0 ? (
-              <p className="text-xs text-slate-500 py-6 text-center">{t.noStudents}</p>
-            ) : (
-              <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
-                {filteredStudents.map((stu: any) => (
-                  <div
-                    key={stu.id}
-                    onClick={() => loadStudentRecords(stu)}
-                    className={`p-3 rounded-2xl border transition flex items-center justify-between gap-2 cursor-pointer ${
-                      selectedStudent?.id === stu.id
-                        ? 'bg-[#131c31] border-emerald-500/50'
-                        : 'bg-[#070b14] border-slate-800 hover:border-slate-700'
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-white truncate">{stu.full_name}</p>
-                      <span className="text-[10px] font-mono text-emerald-400">{stu.index_number}</span>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 flex-shrink-0">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handlePrintQrIdCard(stu);
-                        }}
-                        className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-blue-600 text-slate-300 hover:text-white text-[10px] font-bold flex items-center gap-1 transition cursor-pointer"
-                      >
-                        <QrCode className="w-3 h-3" /> {t.printQrCardBtn}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteStudent(stu);
-                        }}
-                        className="p-1.5 rounded-lg text-slate-500 hover:text-red-400 transition cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+              <div className="md:col-span-6">
+                <label className="text-[11px] font-semibold text-slate-300 block mb-1">{t.sessionTopicLabel}</label>
+                <input
+                  type="text"
+                  placeholder={t.sessionTopicPh}
+                  value={newSessionTopic}
+                  onChange={(e) => setNewSessionTopic(e.target.value)}
+                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
+                  required
+                />
               </div>
-            )}
+
+              <div className="md:col-span-3">
+                <button
+                  type="submit"
+                  disabled={isCreatingSession || !course?.title}
+                  className="w-full py-2.5 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs transition flex items-center justify-center gap-2 shadow-lg shadow-purple-600/30 cursor-pointer disabled:opacity-50"
+                >
+                  {isCreatingSession ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                  <span>{isCreatingSession ? t.creatingSessionBtn : t.createSessionBtn}</span>
+                </button>
+              </div>
+            </form>
           </div>
-        </div>
 
-        <div className="lg:col-span-7 space-y-6">
-          {!selectedStudent ? (
-            <div className="bg-[#0c1322] border border-slate-800/80 p-12 rounded-3xl text-center space-y-2 shadow-xl">
-              <h3 className="text-base font-bold text-white">{t.selectPromptTitle}</h3>
-              <p className="text-xs text-slate-400 max-w-md mx-auto">{t.selectPromptDesc}</p>
-            </div>
-          ) : (
-            <>
-              <div className="bg-[#0c1322] border border-slate-800/80 p-6 rounded-3xl space-y-5 shadow-xl">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-lg font-bold text-white">{selectedStudent.full_name}</h3>
-                      <span className="px-2.5 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 font-mono text-xs font-bold">
-                        {selectedStudent.index_number}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-400 mt-0.5">
-                      {selectedStudent.class_name} • 📱 {selectedStudent.whatsapp_number}
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handlePrintQrIdCard(selectedStudent)}
-                      className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+          {/* Step 2: Active Session + Fast QR / ID Attendance */}
+          <div className="bg-[#0c1322] border border-emerald-500/30 p-6 rounded-3xl space-y-5 shadow-xl">
+            <div className="bg-[#070b14] border border-slate-800 p-4 rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="space-y-1 flex-1">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-emerald-400 block">
+                  {t.activeSessionLabel}
+                </label>
+                {loadingSessions ? (
+                  <p className="text-xs text-slate-400">Loading saved sessions...</p>
+                ) : sessions.length === 0 ? (
+                  <p className="text-xs text-amber-400">{t.noSavedSessionsYet}</p>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <select
+                      value={selectedSessionId}
+                      onChange={(e) => setSelectedSessionId(e.target.value)}
+                      className="bg-[#0c1322] border border-emerald-500/40 rounded-xl px-4 py-2 text-xs font-bold text-white min-w-[260px] cursor-pointer"
                     >
-                      <QrCode className="w-3.5 h-3.5 text-emerald-400" /> {t.printQrCardBtn}
-                    </button>
+                      {sessions.map((sess: any) => (
+                        <option key={sess.id} value={sess.id}>
+                          📅 {sess.session_date} — {sess.class_topic}
+                        </option>
+                      ))}
+                    </select>
 
-                    <button
-                      type="button"
-                      onClick={handlePrintStudentReport}
-                      className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Printer className="w-3.5 h-3.5 text-blue-400" /> {t.downloadPdfBtn}
-                    </button>
+                    {activeSession && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={handleOpenEditSession}
+                          className="px-3 py-2 rounded-xl bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/40 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                          <span>{t.editSessionBtn}</span>
+                        </button>
 
-                    <button
-                      type="button"
-                      onClick={handleSendWhatsAppReport}
-                      className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Send className="w-3.5 h-3.5" /> {t.sendWhatsappBtn}
-                    </button>
-                  </div>
-                </div>
-
-                {analytics && (
-                  <div className="grid grid-cols-3 gap-3">
-                    <div className="bg-[#131c31] border border-slate-800 p-4 rounded-2xl text-center">
-                      <span className="text-[10px] font-bold uppercase text-slate-400 block">{t.totalClassesCard}</span>
-                      <strong className="text-lg font-black text-blue-400 mt-1 block">
-                        {analytics.presentDays} {t.daysUnit}
-                      </strong>
-                    </div>
-                    <div className="bg-[#131c31] border border-slate-800 p-4 rounded-2xl text-center">
-                      <span className="text-[10px] font-bold uppercase text-slate-400 block">{t.totalExamsCard}</span>
-                      <strong className="text-lg font-black text-white mt-1 block">{marksLogs.length}</strong>
-                    </div>
-                    <div className="bg-[#131c31] border border-slate-800 p-4 rounded-2xl text-center">
-                      <span className="text-[10px] font-bold uppercase text-slate-400 block">{t.overallAvgCard}</span>
-                      <strong className="text-lg font-black text-emerald-400 mt-1 block">{analytics.overallAvg}%</strong>
-                    </div>
+                        <button
+                          type="button"
+                          onClick={handleDeleteSession}
+                          className="p-2 rounded-xl bg-slate-800 hover:bg-red-600/20 text-slate-400 hover:text-red-400 border border-slate-700 transition cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </>
+                    )}
                   </div>
                 )}
               </div>
 
-              <form onSubmit={handleSaveMarks} className="bg-[#0c1322] border border-amber-500/30 p-6 rounded-3xl space-y-4 shadow-xl">
-                <div>
-                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <Award className="w-4 h-4 text-amber-400" /> {t.marksSectionTitle}
-                  </h3>
-                  <p className="text-xs text-slate-400 mt-0.5">{t.marksSectionDesc}</p>
-                </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAutoSmsEnabled((prev: boolean) => !prev)}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 cursor-pointer ${
+                    autoSmsEnabled
+                      ? 'bg-blue-600/20 border-blue-500/40 text-blue-300'
+                      : 'bg-slate-800 border-slate-700 text-slate-400'
+                  }`}
+                >
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  <span>{t.autoSmsLabel}: {autoSmsEnabled ? 'ON' : 'OFF'}</span>
+                </button>
 
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                  <div className="sm:col-span-5">
-                    <label className="text-[11px] text-slate-300 font-semibold block mb-1">{t.examTitle}</label>
-                    <input
-                      type="text"
-                      placeholder={t.examTitlePh}
-                      value={examTitle}
-                      onChange={(e) => setExamTitle(e.target.value)}
-                      className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white"
-                      required
-                    />
-                  </div>
+                <span className="px-3.5 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-bold">
+                  Marked ({activeSession?.session_date || '—'}): {presentCount} / {students.length}
+                </span>
 
-                  <div className="sm:col-span-3">
-                    <label className="text-[11px] text-slate-300 font-semibold block mb-1">{t.examDate}</label>
-                    <input
-                      type="date"
-                      value={examDate}
-                      onChange={(e) => setExamDate(e.target.value)}
-                      className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white"
-                      required
-                    />
-                  </div>
+                <button
+                  type="button"
+                  disabled={!activeSession || isQuickMarking}
+                  onClick={handleMarkRemainingAbsent}
+                  className="px-3.5 py-2 rounded-xl bg-red-600/20 hover:bg-red-600 border border-red-500/40 text-red-300 hover:text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-40"
+                >
+                  <UserX className="w-3.5 h-3.5" />
+                  <span>{t.markRestAbsentBtn}</span>
+                </button>
+              </div>
+            </div>
 
-                  <div className="sm:col-span-2">
-                    <label className="text-[11px] text-emerald-400 font-semibold block mb-1">{t.marksObtained}</label>
-                    <input
-                      type="number"
-                      placeholder="82"
-                      value={marksObtained}
-                      onChange={(e) => setMarksObtained(e.target.value)}
-                      className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white"
-                      required
-                    />
-                  </div>
+            <div className="flex items-center gap-2">
+              <Zap className="w-4 h-4 text-amber-400" />
+              <div>
+                <h3 className="text-sm font-bold text-white">{t.fastAttTitle}</h3>
+                <p className="text-xs text-slate-400">{t.fastAttDesc}</p>
+              </div>
+            </div>
 
-                  <div className="sm:col-span-2">
-                    <label className="text-[11px] text-slate-300 font-semibold block mb-1">{t.totalMarks}</label>
-                    <input
-                      type="number"
-                      placeholder="100"
-                      value={totalMarks}
-                      onChange={(e) => setTotalMarks(e.target.value)}
-                      className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white"
-                      required
-                    />
-                  </div>
-                </div>
+            <form onSubmit={handleQuickFormSubmit} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+              <div className="md:col-span-2">
+                <label className="text-[11px] font-semibold text-slate-400 block mb-1">{t.sessionDateLabel}</label>
+                <input
+                  type="text"
+                  readOnly
+                  value={activeSession?.session_date || '—'}
+                  className="w-full bg-[#070b14]/70 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-300 font-mono"
+                />
+              </div>
 
-                <div>
-                  <label className="text-[11px] text-slate-300 font-semibold block mb-1">{t.teacherRemark}</label>
+              <div className="md:col-span-4">
+                <label className="text-[11px] font-semibold text-slate-400 block mb-1">{t.sessionTopicLabel}</label>
+                <input
+                  type="text"
+                  readOnly
+                  value={activeSession?.class_topic || 'Create/select a session first'}
+                  className="w-full bg-[#070b14]/70 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-emerald-300 font-semibold"
+                />
+              </div>
+
+              <div className="md:col-span-6 flex flex-wrap sm:flex-nowrap items-end gap-2">
+                <div className="flex-1 min-w-[180px]">
+                  <label className="text-[11px] font-semibold text-emerald-400 block mb-1">{t.quickIdLabel}</label>
                   <input
+                    ref={quickInputRef}
                     type="text"
-                    placeholder={t.teacherRemarkPh}
-                    value={teacherRemark}
-                    onChange={(e) => setTeacherRemark(e.target.value)}
-                    className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
+                    disabled={!activeSession}
+                    placeholder={t.quickIdPh}
+                    value={quickIdInput}
+                    onChange={(e) => setQuickIdInput(e.target.value)}
+                    className="w-full bg-[#070b14] border border-emerald-500/40 rounded-xl px-3.5 py-2.5 text-xs text-white disabled:opacity-40"
                   />
                 </div>
 
                 <button
                   type="submit"
-                  disabled={isSavingMarks}
-                  className="w-full py-3 bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs rounded-xl transition cursor-pointer disabled:opacity-50"
+                  disabled={!activeSession || isQuickMarking || !quickIdInput.trim()}
+                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition cursor-pointer disabled:opacity-40 whitespace-nowrap"
                 >
-                  {isSavingMarks ? t.savingMarksBtn : t.saveMarksBtn}
+                  {t.markPresentBtn}
                 </button>
-              </form>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="bg-[#0c1322] border border-slate-800/80 p-5 rounded-3xl space-y-3 shadow-xl">
-                  <h4 className="text-xs font-bold text-white">{t.attHistoryTitle} ({attendanceLogs.length})</h4>
-                  {loadingRecords ? (
-                    <p className="text-xs text-slate-500">Loading...</p>
-                  ) : attendanceLogs.length === 0 ? (
-                    <p className="text-xs text-slate-500">{t.noAttLogs}</p>
-                  ) : (
-                    <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-                      {attendanceLogs.map((att: any) => (
-                        <div key={att.id} className="p-2.5 rounded-xl bg-[#070b14] border border-slate-800 flex items-center justify-between gap-2 text-xs">
-                          <div className="min-w-0">
-                            <p className="font-bold text-white truncate">{att.class_topic}</p>
-                            <span className="text-[10px] text-slate-400 font-mono">{att.attendance_date}</span>
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            <span
-                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                                att.status === 'Present'
-                                  ? 'bg-emerald-500/15 text-emerald-400'
-                                  : 'bg-red-500/15 text-red-400'
-                              }`}
-                            >
-                              {att.status}
-                            </span>
-                            <button
-                              onClick={() => handleDeleteAttendance(att.id)}
-                              className="text-slate-500 hover:text-red-400 cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                {!isScanningCam ? (
+                  <button
+                    type="button"
+                    disabled={!activeSession}
+                    onClick={startCameraScanner}
+                    className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-1.5 transition cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                  >
+                    <Camera className="w-4 h-4" />
+                    <span>{t.scanQrCamBtn}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={stopCameraScanner}
+                    className="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs transition cursor-pointer whitespace-nowrap"
+                  >
+                    {t.stopCamBtn}
+                  </button>
+                )}
+              </div>
+            </form>
+
+            {isScanningCam && (
+              <div className="flex justify-center pt-2">
+                <video ref={videoRef} className="w-full max-w-sm rounded-2xl border-2 border-blue-500" />
+              </div>
+            )}
+
+            {quickStatusBanner && (
+              <div
+                className={`p-3.5 rounded-2xl text-xs font-bold flex items-center justify-between gap-2 border ${
+                  quickStatusBanner.type === 'success'
+                    ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                    : quickStatusBanner.type === 'warn'
+                    ? 'bg-amber-500/15 border-amber-500/30 text-amber-300'
+                    : 'bg-red-500/15 border-red-500/30 text-red-300'
+                }`}
+              >
+                <span>{quickStatusBanner.text}</span>
+                <button onClick={() => setQuickStatusBanner(null)} className="text-slate-400 hover:text-white cursor-pointer">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Step 3: Collapsible & Filterable Saved Session Attendance Report */}
+          {activeSession && (
+            <div className="bg-[#0c1322] border border-slate-800/80 rounded-3xl shadow-xl overflow-hidden">
+              {/* Clickable Accordion Header Bar */}
+              <div
+                onClick={() => setIsSessionReportOpen((prev: boolean) => !prev)}
+                className="p-5 sm:p-6 flex flex-wrap items-center justify-between gap-3 cursor-pointer hover:bg-[#10192d] transition select-none"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-purple-500/15 border border-purple-500/30 text-purple-400 flex items-center justify-center flex-shrink-0">
+                    <BookOpen className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                      <span>
+                        {t.sessionReportTitle}: {activeSession.class_topic} ({activeSession.session_date})
+                      </span>
+                    </h3>
+                    <p className="text-xs text-slate-400 mt-0.5">{t.sessionReportDesc}</p>
+                  </div>
                 </div>
 
-                <div className="bg-[#0c1322] border border-slate-800/80 p-5 rounded-3xl space-y-3 shadow-xl">
-                  <h4 className="text-xs font-bold text-white">{t.marksHistoryTitle} ({marksLogs.length})</h4>
-                  {loadingRecords ? (
-                    <p className="text-xs text-slate-500">Loading...</p>
-                  ) : marksLogs.length === 0 ? (
-                    <p className="text-xs text-slate-500">{t.noMarksLogs}</p>
-                  ) : (
-                    <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-                      {marksLogs.map((mk: any) => (
-                        <div key={mk.id} className="p-2.5 rounded-xl bg-[#070b14] border border-slate-800 flex items-center justify-between gap-2 text-xs">
-                          <div className="min-w-0">
-                            <p className="font-bold text-white truncate">{mk.exam_title}</p>
-                            <span className="text-[10px] text-slate-400 font-mono">{mk.exam_date}</span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-mono font-bold text-amber-400">
-                              {mk.marks_obtained}/{mk.total_marks}
-                            </span>
-                            <button
-                              onClick={() => handleDeleteMarks(mk.id)}
-                              className="text-slate-500 hover:text-red-400 cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+                  <button
+                    type="button"
+                    onClick={(e) => handleSelectReportFilter(e, 'all')}
+                    className={`px-3 py-1.5 rounded-lg border transition cursor-pointer ${
+                      isSessionReportOpen && reportFilter === 'all'
+                        ? 'bg-purple-600 text-white border-purple-500'
+                        : 'bg-slate-800/80 text-slate-300 border-slate-700 hover:border-slate-500'
+                    }`}
+                  >
+                    All: {students.length}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={(e) => handleSelectReportFilter(e, 'Present')}
+                    className={`px-3 py-1.5 rounded-lg border transition cursor-pointer ${
+                      isSessionReportOpen && reportFilter === 'Present'
+                        ? 'bg-emerald-600 text-white border-emerald-400 shadow-lg shadow-emerald-600/25'
+                        : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/25'
+                    }`}
+                  >
+                    Present: {presentCount}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={(e) => handleSelectReportFilter(e, 'Absent')}
+                    className={`px-3 py-1.5 rounded-lg border transition cursor-pointer ${
+                      isSessionReportOpen && reportFilter === 'Absent'
+                        ? 'bg-red-600 text-white border-red-400 shadow-lg shadow-red-600/25'
+                        : 'bg-red-500/15 text-red-400 border-red-500/30 hover:bg-red-500/25'
+                    }`}
+                  >
+                    Absent: {absentCount}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={(e) => handleSelectReportFilter(e, 'Unmarked')}
+                    className={`px-3 py-1.5 rounded-lg border transition cursor-pointer ${
+                      isSessionReportOpen && reportFilter === 'Unmarked'
+                        ? 'bg-amber-600 text-white border-amber-400'
+                        : 'bg-slate-800 text-slate-300 border-slate-700 hover:border-slate-500'
+                    }`}
+                  >
+                    Unmarked: {unmarkedCount}
+                  </button>
+
+                  <div className="p-1.5 rounded-lg bg-slate-800/80 text-slate-300 border border-slate-700 ml-1">
+                    {isSessionReportOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                  </div>
                 </div>
               </div>
-            </>
+
+              {/* Expanded Filtered Student List */}
+              {isSessionReportOpen && (
+                <div className="border-t border-slate-800 p-5 sm:p-6 bg-[#090f1c]">
+                  {reportFilteredStudents.length === 0 ? (
+                    <p className="text-xs text-slate-500 py-6 text-center">{t.noFilteredStudents}</p>
+                  ) : (
+                    <div className="overflow-x-auto max-h-80 overflow-y-auto">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="border-b border-slate-800 text-slate-400 text-[11px] uppercase">
+                            <th className="py-2.5 px-3">Student ID</th>
+                            <th className="py-2.5 px-3">Student Name</th>
+                            <th className="py-2.5 px-3">Phone</th>
+                            <th className="py-2.5 px-3 text-right">Session Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-800/60">
+                          {reportFilteredStudents.map((stu: any) => {
+                            const rec = sessionAttendanceMap.get(stu.id);
+                            const status = rec?.status;
+
+                            return (
+                              <tr
+                                key={stu.id}
+                                onClick={() => loadStudentRecords(stu, true)}
+                                className="hover:bg-[#131c31]/70 transition cursor-pointer"
+                              >
+                                <td className="py-2.5 px-3 font-mono text-purple-400 font-bold">{stu.index_number}</td>
+                                <td className="py-2.5 px-3 font-semibold text-white">{stu.full_name}</td>
+                                <td className="py-2.5 px-3 text-slate-400 font-mono">{stu.whatsapp_number}</td>
+                                <td
+                                  className="py-2.5 px-3 text-right"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleToggleStudentStatusInReport(stu);
+                                  }}
+                                >
+                                  {status === 'Present' ? (
+                                    <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold text-[11px]">
+                                      <Check className="w-3 h-3" /> {t.present}
+                                    </span>
+                                  ) : status === 'Absent' ? (
+                                    <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-red-500/15 text-red-400 border border-red-500/30 font-bold text-[11px]">
+                                      <X className="w-3 h-3" /> {t.absent}
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-slate-800 hover:bg-emerald-600/20 text-slate-400 hover:text-emerald-300 border border-slate-700 font-bold text-[11px]">
+                                      Unmarked (Click to Mark)
+                                    </span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           )}
         </div>
-      </div>
+      )}
 
+      {/* =========================================================
+          SUB-TAB 2: STUDENTS & REPORTS
+      ========================================================= */}
+      {activeInnerTab === 'students' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-5 space-y-6">
+            <form onSubmit={handleAddStudent} className="bg-[#0c1322] border border-slate-800/80 p-6 rounded-3xl space-y-4 shadow-xl">
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <Plus className="w-4 h-4 text-emerald-400" /> {t.addStudentTitle}
+              </h3>
+
+              <div>
+                <label className="text-[11px] text-slate-300 font-semibold block mb-1">{t.fullName}</label>
+                <input
+                  type="text"
+                  placeholder={t.fullNamePh}
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="text-[11px] text-slate-300 font-semibold block mb-1">{t.className}</label>
+                <input
+                  type="text"
+                  readOnly
+                  placeholder={t.classNamePh}
+                  value={course?.title || className}
+                  className="w-full bg-[#070b14] border border-emerald-500/40 rounded-xl px-4 py-2.5 text-xs text-emerald-300 font-bold"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[11px] text-slate-300 font-semibold block mb-1">{t.indexNo}</label>
+                  <input
+                    type="text"
+                    placeholder={t.indexNoPh}
+                    value={indexNumber}
+                    onChange={(e) => setIndexNumber(e.target.value)}
+                    className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[11px] text-slate-300 font-semibold block mb-1">{t.whatsapp}</label>
+                  <input
+                    type="text"
+                    placeholder={t.whatsappPh}
+                    value={whatsappNumber}
+                    onChange={(e) => setWhatsappNumber(e.target.value)}
+                    className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white"
+                    required
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={isAddingStudent || !course?.title}
+                className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl transition cursor-pointer disabled:opacity-50"
+              >
+                {isAddingStudent ? t.addingBtn : t.addStudentBtn}
+              </button>
+            </form>
+
+            <div className="bg-[#0c1322] border border-slate-800/80 p-6 rounded-3xl space-y-4 shadow-xl">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <Users className="w-4 h-4 text-purple-400" /> {t.directoryTitle} ({filteredStudents.length})
+                </h3>
+              </div>
+
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder={t.searchPh}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl pl-8 pr-3 py-2 text-xs text-white"
+                />
+              </div>
+
+              {loadingStudents ? (
+                <div className="py-6 text-center text-xs text-slate-400">Loading students...</div>
+              ) : filteredStudents.length === 0 ? (
+                <p className="text-xs text-slate-500 py-6 text-center">{t.noStudents}</p>
+              ) : (
+                <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
+                  {filteredStudents.map((stu: any) => (
+                    <div
+                      key={stu.id}
+                      onClick={() => loadStudentRecords(stu, false)}
+                      className={`p-3 rounded-2xl border transition flex items-center justify-between gap-2 cursor-pointer ${
+                        selectedStudent?.id === stu.id
+                          ? 'bg-[#131c31] border-emerald-500/50'
+                          : 'bg-[#070b14] border-slate-800 hover:border-slate-700'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-white truncate">{stu.full_name}</p>
+                        <span className="text-[10px] font-mono text-emerald-400">{stu.index_number}</span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 flex-shrink-0">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handlePrintQrIdCard(stu);
+                          }}
+                          className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-blue-600 text-slate-300 hover:text-white text-[10px] font-bold flex items-center gap-1 transition cursor-pointer"
+                        >
+                          <QrCode className="w-3 h-3" /> {t.printQrCardBtn}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteStudent(stu);
+                          }}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-red-400 transition cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="lg:col-span-7 space-y-6">
+            {!selectedStudent ? (
+              <div className="bg-[#0c1322] border border-slate-800/80 p-12 rounded-3xl text-center space-y-2 shadow-xl">
+                <h3 className="text-base font-bold text-white">{t.selectPromptTitle}</h3>
+                <p className="text-xs text-slate-400 max-w-md mx-auto">{t.selectPromptDesc}</p>
+              </div>
+            ) : (
+              <>
+                <div className="bg-[#0c1322] border border-slate-800/80 p-6 rounded-3xl space-y-5 shadow-xl">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-lg font-bold text-white">{selectedStudent.full_name}</h3>
+                        <span className="px-2.5 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 font-mono text-xs font-bold">
+                          {selectedStudent.index_number}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        {selectedStudent.class_name} • 📱 {selectedStudent.whatsapp_number}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handlePrintQrIdCard(selectedStudent)}
+                        className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <QrCode className="w-3.5 h-3.5 text-emerald-400" /> {t.printQrCardBtn}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handlePrintStudentReport}
+                        className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Printer className="w-3.5 h-3.5 text-blue-400" /> {t.downloadPdfBtn}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleSendWhatsAppReport}
+                        className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Send className="w-3.5 h-3.5" /> {t.sendWhatsappBtn}
+                      </button>
+                    </div>
+                  </div>
+
+                  {analytics && (
+                    <div className="grid grid-cols-3 gap-3">
+                      <div className="bg-[#131c31] border border-slate-800 p-4 rounded-2xl text-center">
+                        <span className="text-[10px] font-bold uppercase text-slate-400 block">{t.totalClassesCard}</span>
+                        <strong className="text-lg font-black text-blue-400 mt-1 block">
+                          {analytics.presentDays} {t.daysUnit}
+                        </strong>
+                      </div>
+                      <div className="bg-[#131c31] border border-slate-800 p-4 rounded-2xl text-center">
+                        <span className="text-[10px] font-bold uppercase text-slate-400 block">{t.totalExamsCard}</span>
+                        <strong className="text-lg font-black text-white mt-1 block">{marksLogs.length}</strong>
+                      </div>
+                      <div className="bg-[#131c31] border border-slate-800 p-4 rounded-2xl text-center">
+                        <span className="text-[10px] font-bold uppercase text-slate-400 block">{t.overallAvgCard}</span>
+                        <strong className="text-lg font-black text-emerald-400 mt-1 block">{analytics.overallAvg}%</strong>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <form onSubmit={handleSaveMarks} className="bg-[#0c1322] border border-amber-500/30 p-6 rounded-3xl space-y-4 shadow-xl">
+                  <div>
+                    <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                      <Award className="w-4 h-4 text-amber-400" /> {t.marksSectionTitle}
+                    </h3>
+                    <p className="text-xs text-slate-400 mt-0.5">{t.marksSectionDesc}</p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                    <div className="sm:col-span-5">
+                      <label className="text-[11px] text-slate-300 font-semibold block mb-1">{t.examTitle}</label>
+                      <input
+                        type="text"
+                        placeholder={t.examTitlePh}
+                        value={examTitle}
+                        onChange={(e) => setExamTitle(e.target.value)}
+                        className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white"
+                        required
+                      />
+                    </div>
+
+                    <div className="sm:col-span-3">
+                      <label className="text-[11px] text-slate-300 font-semibold block mb-1">{t.examDate}</label>
+                      <input
+                        type="date"
+                        value={examDate}
+                        onChange={(e) => setExamDate(e.target.value)}
+                        className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white"
+                        required
+                      />
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label className="text-[11px] text-emerald-400 font-semibold block mb-1">{t.marksObtained}</label>
+                      <input
+                        type="number"
+                        placeholder="82"
+                        value={marksObtained}
+                        onChange={(e) => setMarksObtained(e.target.value)}
+                        className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white"
+                        required
+                      />
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label className="text-[11px] text-slate-300 font-semibold block mb-1">{t.totalMarks}</label>
+                      <input
+                        type="number"
+                        placeholder="100"
+                        value={totalMarks}
+                        onChange={(e) => setTotalMarks(e.target.value)}
+                        className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] text-slate-300 font-semibold block mb-1">{t.teacherRemark}</label>
+                    <input
+                      type="text"
+                      placeholder={t.teacherRemarkPh}
+                      value={teacherRemark}
+                      onChange={(e) => setTeacherRemark(e.target.value)}
+                      className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isSavingMarks}
+                    className="w-full py-3 bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs rounded-xl transition cursor-pointer disabled:opacity-50"
+                  >
+                    {isSavingMarks ? t.savingMarksBtn : t.saveMarksBtn}
+                  </button>
+                </form>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="bg-[#0c1322] border border-slate-800/80 p-5 rounded-3xl space-y-3 shadow-xl">
+                    <h4 className="text-xs font-bold text-white">{t.attHistoryTitle} ({attendanceLogs.length})</h4>
+                    {loadingRecords ? (
+                      <p className="text-xs text-slate-500">Loading...</p>
+                    ) : attendanceLogs.length === 0 ? (
+                      <p className="text-xs text-slate-500">{t.noAttLogs}</p>
+                    ) : (
+                      <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                        {attendanceLogs.map((att: any) => (
+                          <div key={att.id} className="p-2.5 rounded-xl bg-[#070b14] border border-slate-800 flex items-center justify-between gap-2 text-xs">
+                            <div className="min-w-0">
+                              <p className="font-bold text-white truncate">{att.class_topic}</p>
+                              <span className="text-[10px] text-slate-400 font-mono">{att.attendance_date}</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                  att.status === 'Present'
+                                    ? 'bg-emerald-500/15 text-emerald-400'
+                                    : 'bg-red-500/15 text-red-400'
+                                }`}
+                              >
+                                {att.status}
+                              </span>
+                              <button
+                                onClick={() => handleDeleteAttendance(att.id)}
+                                className="text-slate-500 hover:text-red-400 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="bg-[#0c1322] border border-slate-800/80 p-5 rounded-3xl space-y-3 shadow-xl">
+                    <h4 className="text-xs font-bold text-white">{t.marksHistoryTitle} ({marksLogs.length})</h4>
+                    {loadingRecords ? (
+                      <p className="text-xs text-slate-500">Loading...</p>
+                    ) : marksLogs.length === 0 ? (
+                      <p className="text-xs text-slate-500">{t.noMarksLogs}</p>
+                    ) : (
+                      <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                        {marksLogs.map((mk: any) => (
+                          <div key={mk.id} className="p-2.5 rounded-xl bg-[#070b14] border border-slate-800 flex items-center justify-between gap-2 text-xs">
+                            <div className="min-w-0">
+                              <p className="font-bold text-white truncate">{mk.exam_title}</p>
+                              <span className="text-[10px] text-slate-400 font-mono">{mk.exam_date}</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-mono font-bold text-amber-400">
+                                {mk.marks_obtained}/{mk.total_marks}
+                              </span>
+                              <button
+                                onClick={() => handleDeleteMarks(mk.id)}
+                                className="text-slate-500 hover:text-red-400 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* EDIT SAVED SESSION MODAL */}
       {isEditingSession && activeSession && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
           <form
