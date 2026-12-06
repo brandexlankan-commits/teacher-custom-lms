@@ -670,7 +670,8 @@ export default function PhysicalClassTab({
           minute: '2-digit'
         });
 
-        const smsText = `SCIENCE HUB - JAFFNA\n[PRESENT] Attendance Alert\n\nDear Parent,\nYour child ${matchedStudent.full_name} (${matchedStudent.index_number}) has attended today's physical class.\n\n- Class: ${matchedStudent.class_name}\n- Topic: ${currentSession.class_topic}\n- Date: ${currentSession.session_date}\n- Time: ${timeStr}\n\nThank you!`;
+        // Under 160 chars (1 SMS page)
+        const smsText = `SCIENCE HUB: ${matchedStudent.full_name} (${matchedStudent.index_number}) is PRESENT for ${matchedStudent.class_name} (${currentSession.class_topic}) on ${currentSession.session_date} at ${timeStr}.`.slice(0, 158);
 
         setQuickStatusBanner({
           type: 'success',
@@ -749,10 +750,11 @@ export default function PhysicalClassTab({
         await loadStudentRecords(selectedStudent, false);
       }
 
+      // Under 160 chars (1 SMS page)
       const smsRecipients = unmarkedStudents.map((stu: any) => ({
         phone: stu.whatsapp_number,
         studentName: stu.full_name,
-        message: `SCIENCE HUB - JAFFNA\n[ABSENT] Attendance Alert\n\nDear Parent,\nYour child ${stu.full_name} (${stu.index_number}) was ABSENT for today's physical class.\n\n- Class: ${stu.class_name}\n- Topic: ${activeSession.class_topic}\n- Date: ${activeSession.session_date}\n\nPlease contact the institute if needed.`
+        message: `SCIENCE HUB: ${stu.full_name} (${stu.index_number}) was ABSENT for ${stu.class_name} (${activeSession.class_topic}) on ${activeSession.session_date}. Please contact institute.`.slice(0, 158)
       }));
 
       const smsNote = await triggerParentSms(smsRecipients);
