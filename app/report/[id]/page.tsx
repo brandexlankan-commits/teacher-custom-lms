@@ -31,7 +31,7 @@ const UI = {
     statusConsistent: 'Steady & Consistent',
     statusAttention: 'Needs More Focus',
     attRateTitle: 'Class Attendance',
-    attendedDays: 'Days Attended',
+    attendedDays: 'Classes Attended',
     totalRecorded: 'Total Classes',
     absentDatesLabel: 'Missed / Absent Dates:',
     allPresentNote: '100% Attendance! No classes missed.',
@@ -67,7 +67,7 @@ const UI = {
     statusConsistent: 'சீரான நிலை',
     statusAttention: 'மேலதிக கவனம் தேவை',
     attRateTitle: 'வகுப்பு வருகை',
-    attendedDays: 'கலந்துகொண்ட நாட்கள்',
+    attendedDays: 'கலந்துகொண்ட வகுப்புகள்',
     totalRecorded: 'மொத்த வகுப்புகள்',
     absentDatesLabel: 'சமூகமளிக்காத நாட்கள் (Absent):',
     allPresentNote: '100% வருகை! எந்த வகுப்பும் தவறவிடப்படவில்லை.',
@@ -156,10 +156,10 @@ function ReportContent() {
 
           // Extract explicit Absent dates from physical_attendance
           const absents = attList
-            .filter((a: any) => a.status !== 'Present')
+            .filter((a: any) => String(a.status || '').trim().toLowerCase() !== 'present')
             .map((a: any) => a.attendance_date)
             .filter(Boolean);
-          setAbsentDatesList(absents);
+          setAbsentDatesList(Array.from(new Set(absents)));
         }
         setLoading(false);
         return;
@@ -204,21 +204,26 @@ function ReportContent() {
 
           const { data: rawAtt } = await attQuery;
 
-          // Normalize Online Attendance to match the exact shape
+          // Normalize Online Attendance strictly checking status === 'Present'
           const normalizedAtt = (rawAtt || []).map((a: any) => {
-            const isPresent = a.status === 'Present' || !String(a.status || '').startsWith('Joined');
+            const statusStr = String(a.status || '').trim();
+            const isPresent = statusStr.toLowerCase() === 'present';
             const dateOnly = new Date(a.marked_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Colombo' });
+            const durationMins = Number(a.duration_minutes || 0);
             return {
               id: a.id,
               class_topic: a.courses?.title || 'Online Live Class',
               attendance_date: dateOnly,
-              status: isPresent ? 'Present' : 'Absent'
+              status: isPresent ? 'Present' : 'Absent',
+              duration_minutes: durationMins
             };
           });
 
           // Check missed class dates across enrolled online courses
           let combinedAtt = [...normalizedAtt];
-          const missedDates: string[] = [];
+          const missedDatesSet = new Set<string>(
+            normalizedAtt.filter((a) => a.status === 'Absent').map((a) => a.attendance_date)
+          );
 
           if (activeCourseIds.length > 0) {
             const { data: allCourseSessions } = await supabase
@@ -227,8 +232,8 @@ function ReportContent() {
               .in('course_id', activeCourseIds)
               .order('marked_at', { ascending: false });
 
-            const attendedDateSet = new Set(
-              normalizedAtt.filter((a) => a.status === 'Present').map((a) => a.attendance_date)
+            const recordedDateSet = new Set(
+              normalizedAtt.map((a) => a.attendance_date)
             );
 
             const sessionMap = new Map<string, string>();
@@ -242,13 +247,14 @@ function ReportContent() {
             Array.from(sessionMap.entries())
               .slice(0, 16)
               .forEach(([dStr, topic]) => {
-                if (!attendedDateSet.has(dStr)) {
-                  missedDates.push(dStr);
+                if (!recordedDateSet.has(dStr)) {
+                  missedDatesSet.add(dStr);
                   combinedAtt.push({
                     id: `absent-${dStr}`,
                     class_topic: topic,
                     attendance_date: dStr,
-                    status: 'Absent'
+                    status: 'Absent',
+                    duration_minutes: 0
                   });
                 }
               });
@@ -257,7 +263,7 @@ function ReportContent() {
           }
 
           setAttendance(combinedAtt);
-          setAbsentDatesList(missedDates);
+          setAbsentDatesList(Array.from(missedDatesSet));
 
           // Online Quiz / Exam Submissions
           const { data: qSubs } = await supabase
@@ -319,7 +325,7 @@ function ReportContent() {
     return year === y && month - 1 === m;
   };
 
-  const presentLogs = attendance.filter((a) => a.status === 'Present');
+  const presentLogs = attendance.filter((a) => String(a.status || '').trim().toLowerCase() === 'present');
   const attendancePct = attendance.length > 0 ? Math.round((presentLogs.length / attendance.length) * 100) : 0;
 
   const thisMonthAtt = presentLogs.filter((a) => isSameMonthYear(a.attendance_date, thisMonth, thisYear)).length;
@@ -648,27 +654,33 @@ function ReportContent() {
           <div className="bg-[#0c1322] border border-slate-800/90 rounded-3xl p-5 space-y-3 shadow-xl print:border-slate-300">
             <h4 className="text-sm font-black text-white print:text-slate-900">{t.attHistoryTitle}</h4>
             <div className="space-y-2">
-              {attendance.map((a) => (
-                <div
-                  key={a.id}
-                  className="p-3 rounded-2xl bg-[#070b14] border border-slate-800 flex items-center justify-between gap-2 print:border-slate-300"
-                >
-                  <div>
-                    <p className="text-xs font-bold text-white print:text-slate-900">{a.class_topic}</p>
-                    <span className="text-[10px] font-mono text-slate-500">{a.attendance_date}</span>
-                  </div>
-                  <span
-                    className={`text-[10px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1 ${
-                      a.status === 'Present'
-                        ? 'bg-emerald-500/10 text-emerald-400'
-                        : 'bg-red-500/10 text-red-400'
-                    }`}
+              {attendance.map((a) => {
+                const isPresent = String(a.status || '').trim().toLowerCase() === 'present';
+                return (
+                  <div
+                    key={a.id}
+                    className="p-3 rounded-2xl bg-[#070b14] border border-slate-800 flex items-center justify-between gap-2 print:border-slate-300"
                   >
-                    {a.status === 'Present' ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
-                    {a.status === 'Present' ? t.present : t.absent}
-                  </span>
-                </div>
-              ))}
+                    <div>
+                      <p className="text-xs font-bold text-white print:text-slate-900">{a.class_topic}</p>
+                      <span className="text-[10px] font-mono text-slate-500">
+                        {a.attendance_date}
+                        {a.duration_minutes > 0 ? ` • ${a.duration_minutes}m` : ''}
+                      </span>
+                    </div>
+                    <span
+                      className={`text-[10px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1 ${
+                        isPresent
+                          ? 'bg-emerald-500/10 text-emerald-400'
+                          : 'bg-red-500/10 text-red-400'
+                      }`}
+                    >
+                      {isPresent ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
+                      {isPresent ? t.present : t.absent}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
