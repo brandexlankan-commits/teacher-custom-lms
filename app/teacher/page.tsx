@@ -182,6 +182,7 @@ const UI_TEXT = {
     statusApproved: 'Approved',
     statusRejected: 'Rejected',
     statusPending: 'Pending',
+    statusAll: 'All',
     manualTeacherApproval: 'Manual Teacher Approval (No Slip)',
     viewUploadedSlip: 'View Uploaded Slip ➔',
     approveBtn: 'Approve',
@@ -270,6 +271,7 @@ const UI_TEXT = {
     accessRulesUpdatedAlert: 'Student access rules updated successfully!',
 
     // Report Modal & PDF
+    sendReportWhatsApp: 'Send Report to WhatsApp',
     downloadPrintPdf: 'Download / Print Parent PDF',
     preparingReport: 'Preparing official progress report...',
     examsQuizzesCard: 'Exams & Quizzes',
@@ -503,6 +505,7 @@ const UI_TEXT = {
     statusApproved: 'அனுமதிக்கப்பட்டது',
     statusRejected: 'நிராகரிக்கப்பட்டது',
     statusPending: 'நிலுவையில்',
+    statusAll: 'அனைத்தும்',
     manualTeacherApproval: 'ஆசிரியரின் நேரடி அனுமதி (பற்றுச்சீட்டு இல்லை)',
     viewUploadedSlip: 'பதிவேற்றிய பற்றுச்சீட்டைப் பார் ➔',
     approveBtn: 'அனுமதி',
@@ -591,6 +594,7 @@ const UI_TEXT = {
     accessRulesUpdatedAlert: 'மாணவர் அணுகல் விதிகள் வெற்றிகரமாகப் புதுப்பிக்கப்பட்டன!',
 
     // Report Modal & PDF
+    sendReportWhatsApp: 'WhatsApp-இல் அறிக்கை அனுப்பு',
     downloadPrintPdf: 'பெற்றோர் PDF அறிக்கையைப் பதிவிறக்கு / அச்சிடு',
     preparingReport: 'உத்தியோகபூர்வ முன்னேற்ற அறிக்கை தயாராகிறது...',
     examsQuizzesCard: 'பரீட்சைகள் & வினாவிடைகள்',
@@ -771,6 +775,9 @@ export default function TeacherMasterDashboard() {
   // Selected Course Management State
   const [selectedCourse, setSelectedCourse] = useState<any | null>(null);
   const [activeTab, setActiveTab] = useState<'zoom' | 'physical' | 'students' | 'recordings' | 'content' | 'quizzes'>('zoom');
+
+  // Bank Slip Status Filter Tab ('Pending' | 'Approved' | 'Rejected' | 'All')
+  const [slipFilterTab, setSlipFilterTab] = useState<'Pending' | 'Approved' | 'Rejected' | 'All'>('Pending');
 
   // Student Flexible Payment & Access Override Modal States
   const [selectedStudentForAccess, setSelectedStudentForAccess] = useState<any | null>(null);
@@ -1606,6 +1613,72 @@ export default function TeacherMasterDashboard() {
       verifiedAttendanceCount: verifiedAttendance.length,
       chronologicalQuizzes: [...studentQuizResults].reverse().slice(-8)
     };
+  };
+
+  const handleSendReportWhatsApp = () => {
+    if (!selectedStudentForReport || !reportAnalytics) return;
+    const stu = selectedStudentForReport;
+    const origin =
+      typeof window !== 'undefined' ? window.location.origin : 'https://sciencehubjaffna.com';
+    const reportUrl = `${origin}/report/${stu.id}?lang=${lang}`;
+    const classTitle =
+      selectedCourse?.title ||
+      (stu.enrollmentsList?.map((e: any) => e.course_title).join(', ') || 'Science Class');
+
+    const latestRemarkItem = studentQuizResults.find(
+      (q) => q.teacher_feedback && String(q.teacher_feedback).trim() !== ''
+    );
+
+    const statusLineEn =
+      reportAnalytics.overallAvg >= 75
+        ? '🌟 Showing Great Academic Progress'
+        : reportAnalytics.overallAvg >= 50
+        ? '✅ Steady & Consistent Performance'
+        : '📌 Needs Extra Focus & Revision';
+
+    const statusLineTa =
+      reportAnalytics.overallAvg >= 75
+        ? '🌟 சிறந்த கல்வி முன்னேற்றம்'
+        : reportAnalytics.overallAvg >= 50
+        ? '✅ சீரான கல்வி நிலை'
+        : '📌 மேலதிக கவனம் & மீட்டல் தேவை';
+
+    const msg =
+      lang === 'ta'
+        ? `📊 *Science Hub - Jaffna | உத்தியோகபூர்வ மாணவர் முன்னேற்ற அறிக்கை*\n\n` +
+          `👤 *மாணவர்:* ${stu.full_name} (${stu.index_number})\n` +
+          `📚 *வகுப்பு:* ${classTitle}\n` +
+          `━━━━━━━━━━━━━━━━━━━━\n` +
+          `📅 *வகுப்பு வருகை:* ${reportAnalytics.verifiedAttendanceCount} நாட்கள்\n` +
+          `📝 *முடித்த பரீட்சைகள்:* ${studentQuizResults.length}\n` +
+          `🏆 *மொத்தப் பரீட்சை சராசரி:* ${reportAnalytics.overallAvg}%\n` +
+          `📈 *நிலை:* ${statusLineTa}\n` +
+          (latestRemarkItem
+            ? `💬 *ஆசிரியர் கருத்து:* “${latestRemarkItem.teacher_feedback}”\n`
+            : '') +
+          `━━━━━━━━━━━━━━━━━━━━\n` +
+          `🔗 *முழுமையான வரைபடங்கள் மற்றும் விபரங்களைப் பார்க்க கீழுள்ள இணைப்பை அழுத்தவும்:*\n` +
+          `${reportUrl}\n\n` +
+          `_Verified Digital Progress Report • Science Hub - Jaffna_`
+        : `📊 *Science Hub - Jaffna | Official Student Progress Report*\n\n` +
+          `👤 *Student:* ${stu.full_name} (${stu.index_number})\n` +
+          `📚 *Class:* ${classTitle}\n` +
+          `━━━━━━━━━━━━━━━━━━━━\n` +
+          `📅 *Verified Attendance:* ${reportAnalytics.verifiedAttendanceCount} Days\n` +
+          `📝 *Exams & Quizzes:* ${studentQuizResults.length} Completed\n` +
+          `🏆 *Overall Exam Average:* ${reportAnalytics.overallAvg}%\n` +
+          `📈 *Academic Status:* ${statusLineEn}\n` +
+          (latestRemarkItem
+            ? `💬 *Teacher Remark:* “${latestRemarkItem.teacher_feedback}”\n`
+            : '') +
+          `━━━━━━━━━━━━━━━━━━━━\n` +
+          `🔗 *Tap the link below to view the full visual report & charts:*\n` +
+          `${reportUrl}\n\n` +
+          `_Verified Digital Progress Report • Science Hub - Jaffna_`;
+
+    const waUrl = formatSriLankaWhatsAppUrl(stu.whatsapp_number, msg);
+    navigator.clipboard?.writeText(msg).catch(() => {});
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
   };
 
   const handlePrintParentReport = () => {
@@ -2576,6 +2649,16 @@ export default function TeacherMasterDashboard() {
 
   const activePhysicalCourseObj = courses.find((c) => String(c.id) === String(selectedPhysicalCourseId)) || courses[0] || null;
 
+  const pendingSlipsCount = slips.filter((s) => !s.status || s.status === 'Pending').length;
+  const approvedSlipsCount = slips.filter((s) => s.status === 'Approved').length;
+  const rejectedSlipsCount = slips.filter((s) => s.status === 'Rejected').length;
+
+  const filteredSlips = slips.filter((slp) => {
+    if (slipFilterTab === 'All') return true;
+    if (slipFilterTab === 'Pending') return !slp.status || slp.status === 'Pending';
+    return slp.status === slipFilterTab;
+  });
+
   // ================= AUTHENTICATED TEACHER DASHBOARD =================
   return (
     <div className="min-h-screen bg-[#070b14] text-white font-sans selection:bg-purple-500 selection:text-white">
@@ -3513,11 +3596,66 @@ export default function TeacherMasterDashboard() {
                     <span className="text-xs font-mono font-bold text-emerald-400">{slips.length} {t.slipsRecorded}</span>
                   </div>
 
-                  {slips.length === 0 ? (
+                  {/* Status Filter Tabs: Pending | Approved | Rejected | All */}
+                  <div className="flex flex-wrap items-center gap-2 bg-[#070b14] p-1.5 rounded-2xl border border-slate-800 w-fit">
+                    <button
+                      type="button"
+                      onClick={() => setSlipFilterTab('Pending')}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                        slipFilterTab === 'Pending'
+                          ? 'bg-amber-500 text-slate-950 shadow'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      <span>{t.statusPending}</span>
+                      <span className="text-[10px] font-mono opacity-80">({pendingSlipsCount})</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setSlipFilterTab('Approved')}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                        slipFilterTab === 'Approved'
+                          ? 'bg-emerald-600 text-white shadow'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      <span>{t.statusApproved}</span>
+                      <span className="text-[10px] font-mono opacity-80">({approvedSlipsCount})</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setSlipFilterTab('Rejected')}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                        slipFilterTab === 'Rejected'
+                          ? 'bg-red-600 text-white shadow'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      <span>{t.statusRejected}</span>
+                      <span className="text-[10px] font-mono opacity-80">({rejectedSlipsCount})</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setSlipFilterTab('All')}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                        slipFilterTab === 'All'
+                          ? 'bg-purple-600 text-white shadow'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      <span>{t.statusAll}</span>
+                      <span className="text-[10px] font-mono opacity-80">({slips.length})</span>
+                    </button>
+                  </div>
+
+                  {filteredSlips.length === 0 ? (
                     <p className="text-xs text-slate-500 py-6 text-center">{t.noSlipsYet}</p>
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {slips.map((slp) => {
+                      {filteredSlips.map((slp) => {
                         const isManualEntry = slp.slip_url === 'MANUAL_TEACHER_APPROVAL';
                         const matchedStudent = students.find((s) => s.id === slp.student_id);
                         const isHalf = matchedStudent?.payment_type === 'half';
@@ -4456,7 +4594,16 @@ export default function TeacherMasterDashboard() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleSendReportWhatsApp}
+                  className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-2 transition cursor-pointer shadow-lg shadow-blue-600/30"
+                >
+                  <Share2 className="w-4 h-4" />
+                  <span>{t.sendReportWhatsApp}</span>
+                </button>
+
                 <button
                   type="button"
                   onClick={handlePrintParentReport}
@@ -4750,45 +4897,56 @@ export default function TeacherMasterDashboard() {
                                               </span>
                                             ) : (
                                               <span className="text-[10px] font-bold text-red-400 bg-red-500/10 px-2 py-0.5 rounded border border-red-500/20 flex-shrink-0">
-                                                0 {t.marksShort}
+                                                0 / {qItem.marks}
                                               </span>
                                             )}
                                           </div>
 
-                                          <p className={`text-xs ${isRight ? 'text-emerald-400' : 'text-red-400'}`}>
-                                            {t.studentSelectedLabel}:{' '}
-                                            <strong>
-                                              {hasAnswered ? (qItem.options?.[chosenIdx] || `${t.optionLabel} ${chosenIdx + 1}`) : t.timedOutUnanswered}
-                                            </strong>
-                                          </p>
-
-                                          {!isRight && (
-                                            <p className="text-[11px] text-emerald-400">
-                                              {t.correctAnswerLabel}: <strong>{qItem.options?.[qItem.correct_option]}</strong>
+                                          <div className="text-[11px] space-y-0.5">
+                                            <p className={isRight ? 'text-emerald-400' : 'text-red-400'}>
+                                              {t.studentSelectedLabel}:{' '}
+                                              <strong>
+                                                {hasAnswered
+                                                  ? `${t.optionLabel} ${chosenIdx + 1}: ${qItem.options?.[chosenIdx] || ''}`
+                                                  : t.timedOutUnanswered}
+                                              </strong>
                                             </p>
-                                          )}
+                                            {!isRight && (
+                                              <p className="text-emerald-400">
+                                                {t.correctAnswerLabel}:{' '}
+                                                <strong>
+                                                  {t.optionLabel} {qItem.correct_option + 1}: {qItem.options?.[qItem.correct_option] || ''}
+                                                </strong>
+                                              </p>
+                                            )}
+                                          </div>
                                         </div>
                                       );
                                     })
                                   )}
                                 </div>
 
-                                <div className="p-4 rounded-2xl bg-[#131c31] border border-slate-700/60 space-y-3">
-                                  <div className="flex items-center gap-2 text-xs font-bold text-white">
-                                    <MessageSquare className="w-4 h-4 text-blue-400" />
-                                    <span>{t.teacherRemarkReviewTitle} &quot;{res.quizzes?.title}&quot;</span>
-                                  </div>
+                                <div className="p-4 rounded-2xl bg-[#131c31] border border-purple-500/30 space-y-3">
+                                  <h6 className="text-xs font-bold text-white flex items-center gap-1.5">
+                                    <MessageSquare className="w-4 h-4 text-purple-400" /> {t.teacherRemarkReviewTitle} &ldquo;{res.quizzes?.title}&rdquo;
+                                  </h6>
 
                                   <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                                     <div>
-                                      <label className="text-[10px] text-slate-400 font-semibold block mb-1">{t.finalMarksLabel}</label>
+                                      <label className="text-[10px] text-slate-400 font-semibold block mb-1">
+                                        {t.finalMarksLabel} (Max: {res.quizzes?.total_marks || 100})
+                                      </label>
                                       <input
                                         type="number"
+                                        min="0"
                                         value={scoreInputs[res.id] ?? res.score}
-                                        onChange={(e) => setScoreInputs((prev) => ({ ...prev, [res.id]: e.target.value }))}
+                                        onChange={(e) =>
+                                          setScoreInputs((prev) => ({ ...prev, [res.id]: e.target.value }))
+                                        }
                                         className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono"
                                       />
                                     </div>
+
                                     <div className="sm:col-span-3">
                                       <label className="text-[10px] text-slate-400 font-semibold block mb-1">
                                         {t.teacherRemarkInputLabel}
@@ -4797,7 +4955,9 @@ export default function TeacherMasterDashboard() {
                                         type="text"
                                         placeholder={t.teacherRemarkPlaceholder}
                                         value={remarkInputs[res.id] ?? ''}
-                                        onChange={(e) => setRemarkInputs((prev) => ({ ...prev, [res.id]: e.target.value }))}
+                                        onChange={(e) =>
+                                          setRemarkInputs((prev) => ({ ...prev, [res.id]: e.target.value }))
+                                        }
                                         className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
                                       />
                                     </div>
@@ -4808,9 +4968,13 @@ export default function TeacherMasterDashboard() {
                                       type="button"
                                       disabled={savingFeedbackId === res.id}
                                       onClick={() => handleSaveSubmissionFeedback(res.id)}
-                                      className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                                      className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                                     >
-                                      {savingFeedbackId === res.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                                      {savingFeedbackId === res.id ? (
+                                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                      ) : (
+                                        <CheckCircle2 className="w-3.5 h-3.5" />
+                                      )}
                                       <span>{t.saveRemarkMarksBtn}</span>
                                     </button>
                                   </div>
@@ -4826,60 +4990,86 @@ export default function TeacherMasterDashboard() {
 
                 <div className="space-y-3">
                   <h4 className="text-xs font-bold text-white flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-blue-400" /> {t.zoomAttendanceHistory}
+                    <Calendar className="w-4 h-4 text-emerald-400" /> {t.zoomAttendanceHistory}
                   </h4>
 
                   {studentAttendanceLogs.length === 0 ? (
-                    <div className="p-4 rounded-2xl bg-[#070b14] border border-slate-800 text-center text-slate-500 text-xs">
+                    <div className="p-6 rounded-2xl bg-[#070b14] border border-slate-800 text-center text-slate-500 text-xs">
                       {t.noAttendanceRecords}
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      {studentAttendanceLogs.map((att) => {
-                        const isVerifiedPresent = att.status === 'Present';
-                        return (
-                          <div key={att.id} className="p-3 bg-[#070b14] border border-slate-800/80 rounded-xl flex items-center justify-between gap-2 text-xs">
-                            <div className="min-w-0">
-                              <p className="font-bold text-white truncate">{att.courses?.title || selectedCourse?.title}</p>
-                              <span className="text-[10px] text-slate-400 font-mono">
-                                {new Date(att.marked_at).toLocaleDateString()} • {new Date(att.marked_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                              </span>
-                            </div>
-                            <span
-                              className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border flex-shrink-0 ${
-                                isVerifiedPresent
-                                  ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                                  : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
-                              }`}
-                            >
-                              {att.status}
+                    <div className="space-y-2">
+                      {studentAttendanceLogs.map((att) => (
+                        <div key={att.id} className="p-3.5 bg-[#070b14] border border-slate-800 rounded-2xl flex items-center justify-between gap-2">
+                          <div>
+                            <h5 className="font-bold text-xs text-white">{att.courses?.title || 'Science Class'}</h5>
+                            <span className="text-[10px] text-slate-500 font-mono">
+                              {new Date(att.marked_at).toLocaleDateString()} • {new Date(att.marked_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                              {att.verified_minutes ? ` • ${att.verified_minutes} ${t.pdfMinsUnit}` : ''}
                             </span>
                           </div>
-                        );
-                      })}
+                          <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${
+                            att.status === 'Present'
+                              ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                              : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+                          }`}>
+                            {att.status || 'Present'}
+                          </span>
+                        </div>
+                      ))}
                     </div>
                   )}
                 </div>
 
               </div>
             )}
+
           </div>
         </div>
       )}
 
-      {/* ================= MODAL: EDIT CLASS DETAILS & MONTHLY FEE ================= */}
+      {/* CREATE COURSE MODAL */}
+      {showCreateModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <form onSubmit={handleCreateCourse} className="bg-[#0c1322] border border-slate-800 rounded-3xl p-8 w-full max-w-md space-y-5 shadow-2xl">
+            <h3 className="text-lg font-bold">{t.createNewClass}</h3>
+            <div className="space-y-3">
+              <input
+                type="text" placeholder={t.classNamePlaceholder} value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)} className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-3 text-xs text-white" required
+              />
+              <input
+                type="text" placeholder={t.gradePlaceholder} value={newGrade}
+                onChange={(e) => setNewGrade(e.target.value)} className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-3 text-xs text-white" required
+              />
+              <input
+                type="number" placeholder={t.monthlyFeePlaceholder} value={newFee}
+                onChange={(e) => setNewFee(e.target.value)} className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-3 text-xs text-white" required
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setShowCreateModal(false)} className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer">{t.cancel}</button>
+              <button type="submit" disabled={isSubmittingCourse} className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold cursor-pointer">
+                {t.createClassBtn}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* EDIT COURSE MODAL */}
       {editingCourse && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <form onSubmit={handleUpdateCourse} className="bg-[#0c1322] border border-slate-800 rounded-3xl p-6 max-w-md w-full space-y-4 shadow-2xl">
+          <form onSubmit={handleUpdateCourse} className="bg-[#0c1322] border border-slate-800 rounded-3xl p-8 w-full max-w-md space-y-5 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
+              <h3 className="text-lg font-bold text-white flex items-center gap-2">
                 <Edit3 className="w-4 h-4 text-blue-400" />
                 <span>{t.editClassTitle}</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setEditingCourse(null)}
-                className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition cursor-pointer"
+                className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -4890,39 +5080,34 @@ export default function TeacherMasterDashboard() {
                 <label className="text-[11px] font-semibold text-slate-300 block mb-1">{t.classNamePlaceholder}</label>
                 <input
                   type="text"
-                  placeholder={t.classNamePlaceholder}
                   value={editTitle}
                   onChange={(e) => setEditTitle(e.target.value)}
-                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
+                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-3 text-xs text-white"
                   required
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-300 block mb-1">{t.gradePlaceholder}</label>
-                  <input
-                    type="text"
-                    placeholder={t.gradePlaceholder}
-                    value={editGrade}
-                    onChange={(e) => setEditGrade(e.target.value)}
-                    className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
-                    required
-                  />
-                </div>
+              <div>
+                <label className="text-[11px] font-semibold text-slate-300 block mb-1">{t.gradePlaceholder}</label>
+                <input
+                  type="text"
+                  value={editGrade}
+                  onChange={(e) => setEditGrade(e.target.value)}
+                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-3 text-xs text-white"
+                  required
+                />
+              </div>
 
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-300 block mb-1">{t.classTypeLabel}</label>
-                  <select
-                    value={editType}
-                    onChange={(e) => setEditType(e.target.value)}
-                    className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white cursor-pointer"
-                  >
-                    <option value="Theory">Theory</option>
-                    <option value="Revision">Revision</option>
-                    <option value="Paper Class">Paper Class</option>
-                  </select>
-                </div>
+              <div>
+                <label className="text-[11px] font-semibold text-slate-300 block mb-1">{t.classTypeLabel}</label>
+                <input
+                  type="text"
+                  value={editType}
+                  onChange={(e) => setEditType(e.target.value)}
+                  placeholder="Theory / Revision / Paper"
+                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-3 text-xs text-white"
+                  required
+                />
               </div>
 
               <div>
@@ -4930,10 +5115,9 @@ export default function TeacherMasterDashboard() {
                 <input
                   type="number"
                   min="0"
-                  placeholder={t.monthlyFeePlaceholder}
                   value={editFee}
                   onChange={(e) => setEditFee(e.target.value)}
-                  className="w-full bg-[#070b14] border border-emerald-500/40 rounded-xl px-4 py-2.5 text-xs text-white font-mono"
+                  className="w-full bg-[#070b14] border border-emerald-500/40 rounded-xl px-4 py-3 text-xs text-white font-mono"
                   required
                 />
               </div>
@@ -4943,50 +5127,18 @@ export default function TeacherMasterDashboard() {
               <button
                 type="button"
                 onClick={() => setEditingCourse(null)}
-                className="px-4 py-2 rounded-xl bg-slate-800 text-slate-400 text-xs font-bold cursor-pointer"
+                className="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer"
               >
                 {t.cancel}
               </button>
               <button
                 type="submit"
                 disabled={isUpdatingCourse}
-                className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
               >
                 {isUpdatingCourse && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>{isUpdatingCourse ? t.saving : t.saveClassChangesBtn}</span>
+                <span>{t.saveClassChangesBtn}</span>
               </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* Create Course Modal */}
-      {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <form onSubmit={handleCreateCourse} className="bg-[#0c1322] border border-slate-800 rounded-3xl p-6 max-w-md w-full space-y-4 shadow-2xl">
-            <h3 className="text-base font-bold text-white">{t.createNewClass}</h3>
-            <input
-              type="text" placeholder={t.classNamePlaceholder} value={newTitle}
-              onChange={(e) => setNewTitle(e.target.value)} className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
-            />
-            <div className="grid grid-cols-2 gap-3">
-              <input
-                type="text" placeholder={t.gradePlaceholder} value={newGrade}
-                onChange={(e) => setNewGrade(e.target.value)} className="bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
-              />
-              <select value={newType} onChange={(e) => setNewType(e.target.value)} className="bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white">
-                <option value="Theory">Theory</option>
-                <option value="Revision">Revision</option>
-                <option value="Paper Class">Paper Class</option>
-              </select>
-            </div>
-            <input
-              type="number" placeholder={t.monthlyFeePlaceholder} value={newFee}
-              onChange={(e) => setNewFee(e.target.value)} className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
-            />
-            <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setShowCreateModal(false)} className="px-4 py-2 rounded-xl bg-slate-800 text-slate-400 text-xs font-bold cursor-pointer">{t.cancel}</button>
-              <button type="submit" disabled={isSubmittingCourse} className="px-5 py-2 rounded-xl bg-purple-600 text-white text-xs font-bold cursor-pointer">{t.createClassBtn}</button>
             </div>
           </form>
         </div>
