@@ -179,17 +179,38 @@ function ReportContent() {
           class_name: enrolledTitles || lmsStu.grade || 'LMS Student'
         });
 
-        const normalizedAtt = (lmsAtt || []).map((a: any) => ({
-          id: a.id,
-          class_topic: a.courses?.title || 'Live Zoom Class',
-          attendance_date: a.marked_at
+        // 100% Exact match with Original Teacher Report Modal logic
+        const normalizedAtt = (lmsAtt || []).map((a: any) => {
+          const rawStatus = String(a.status || '').trim();
+          const lowerStatus = rawStatus.toLowerCase();
+          const isAbsent =
+            lowerStatus === 'absent' ||
+            lowerStatus.startsWith('absent') ||
+            lowerStatus.startsWith('joined');
+
+          const datePart = a.marked_at
             ? new Date(a.marked_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Colombo' })
-            : '',
-          status:
-            a.status === 'Present' || !String(a.status || '').startsWith('Joined')
-              ? 'Present'
-              : 'Absent'
-        }));
+            : '';
+          const timePart = a.marked_at
+            ? new Date(a.marked_at).toLocaleTimeString('en-GB', {
+                timeZone: 'Asia/Colombo',
+                hour: '2-digit',
+                minute: '2-digit'
+              })
+            : '';
+          const durationText =
+            a.duration_minutes !== null && a.duration_minutes !== undefined
+              ? ` • ${a.duration_minutes} mins`
+              : '';
+
+          return {
+            id: a.id,
+            class_topic: a.courses?.title || 'Live Zoom Class',
+            attendance_date: datePart,
+            display_meta: `${datePart}${timePart ? ` • ${timePart}` : ''}${durationText}`,
+            status: isAbsent ? 'Absent' : 'Present'
+          };
+        });
 
         const normalizedMarks = (lmsSubs || []).map((s: any) => ({
           id: s.id,
@@ -197,9 +218,9 @@ function ReportContent() {
           exam_date: s.submitted_at
             ? new Date(s.submitted_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Colombo' })
             : '',
-          marks_obtained: Number(s.score ?? 0),
-          total_marks: Number(s.quizzes?.total_marks ?? 100),
-          teacher_remark: s.teacher_feedback || ''
+          marks_obtained: Number(s.score ?? s.marks_obtained ?? 0),
+          total_marks: Number(s.quizzes?.total_marks ?? s.total_marks ?? 100),
+          teacher_remark: s.teacher_feedback || s.teacher_remark || ''
         }));
 
         setAttendance(normalizedAtt);
@@ -556,13 +577,15 @@ function ReportContent() {
                 >
                   <div>
                     <p className="text-xs font-bold text-white print:text-slate-900">{a.class_topic}</p>
-                    <span className="text-[10px] font-mono text-slate-500">{a.attendance_date}</span>
+                    <span className="text-[10px] font-mono text-slate-500">
+                      {a.display_meta || a.attendance_date}
+                    </span>
                   </div>
                   <span
                     className={`text-[10px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1 ${
                       a.status === 'Present'
                         ? 'bg-emerald-500/10 text-emerald-400'
-                        : 'bg-red-500/10 text-red-400'
+                        : 'bg-amber-500/10 text-amber-400'
                     }`}
                   >
                     {a.status === 'Present' ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
