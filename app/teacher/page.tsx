@@ -1838,42 +1838,6 @@ export default function TeacherMasterDashboard() {
     printWindow.document.close();
   };
 
-  const handleSendOnlineReportWhatsApp = () => {
-    if (!selectedStudentForReport || !reportAnalytics) return;
-
-    const origin =
-      typeof window !== 'undefined' ? window.location.origin : 'https://sciencehubjaffna.com';
-    const courseQuery = selectedCourse?.id ? `&courseId=${selectedCourse.id}` : '';
-    const reportUrl = `${origin}/report/${selectedStudentForReport.id}?type=online${courseQuery}`;
-
-    const latestRemarkItem = studentQuizResults.find(
-      (q: any) => q.teacher_feedback && String(q.teacher_feedback).trim() !== ''
-    );
-    const remarkLine = latestRemarkItem
-      ? `\n💬 *Teacher Remark:* ${latestRemarkItem.teacher_feedback}\n`
-      : '';
-
-    const message =
-      `📊 *Science Hub - Jaffna | Online Class Progress Report*\n\n` +
-      `👤 *Student:* ${selectedStudentForReport.full_name} (${selectedStudentForReport.index_number})\n` +
-      `✅ *Classes Attended:* ${reportAnalytics.verifiedAttendanceCount} Days\n` +
-      `📝 *Exams & Quizzes:* ${studentQuizResults.length}\n` +
-      `🏆 *Overall Average:* ${reportAnalytics.overallAvg}%\n` +
-      remarkLine +
-      `\n📈 *View Full Visual Progress Report (Charts, Absent Dates & Teacher Remarks):*\n` +
-      `${reportUrl}`;
-
-    let digits = (selectedStudentForReport.whatsapp_number || '').replace(/\D/g, '');
-    if (digits.startsWith('0')) digits = '94' + digits.slice(1);
-    else if (digits.length === 9 && digits.startsWith('7')) digits = '94' + digits;
-
-    const waUrl = digits
-      ? `https://wa.me/${digits}?text=${encodeURIComponent(message)}`
-      : `https://wa.me/?text=${encodeURIComponent(message)}`;
-
-    window.open(waUrl, '_blank', 'noopener,noreferrer');
-  };
-
   const handleToggleSubmissionDetails = async (submission: any) => {
     if (expandedSubmissionId === submission.id) {
       setExpandedSubmissionId(null);
@@ -4583,19 +4547,11 @@ export default function TeacherMasterDashboard() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={handleSendOnlineReportWhatsApp}
-                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-2 shadow-lg shadow-emerald-600/20 transition cursor-pointer"
-                >
-                  <span>📲 Send Report Link via WhatsApp</span>
-                </button>
-
+              <div className="flex items-center gap-2.5">
                 <button
                   type="button"
                   onClick={handlePrintParentReport}
-                  className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-2 transition cursor-pointer shadow-lg shadow-blue-600/30"
+                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-2 transition cursor-pointer shadow-lg shadow-emerald-600/30"
                 >
                   <Printer className="w-4 h-4" />
                   <span>{t.downloadPrintPdf}</span>
@@ -4909,25 +4865,21 @@ export default function TeacherMasterDashboard() {
                                 </div>
 
                                 <div className="p-4 rounded-2xl bg-[#131c31] border border-slate-700/60 space-y-3">
-                                  <h6 className="text-xs font-bold text-white flex items-center gap-1.5">
-                                    <MessageSquare className="w-4 h-4 text-blue-400" /> {t.teacherRemarkReviewTitle} {selectedStudentForReport.full_name}
-                                  </h6>
+                                  <div className="flex items-center gap-2 text-xs font-bold text-white">
+                                    <MessageSquare className="w-4 h-4 text-blue-400" />
+                                    <span>{t.teacherRemarkReviewTitle} &quot;{res.quizzes?.title}&quot;</span>
+                                  </div>
 
                                   <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                                     <div>
-                                      <label className="text-[10px] text-slate-400 font-semibold block mb-1">
-                                        {t.finalMarksLabel} (/{res.quizzes?.total_marks || 100})
-                                      </label>
+                                      <label className="text-[10px] text-slate-400 font-semibold block mb-1">{t.finalMarksLabel}</label>
                                       <input
                                         type="number"
                                         value={scoreInputs[res.id] ?? res.score}
-                                        onChange={(e) =>
-                                          setScoreInputs((prev) => ({ ...prev, [res.id]: e.target.value }))
-                                        }
+                                        onChange={(e) => setScoreInputs((prev) => ({ ...prev, [res.id]: e.target.value }))}
                                         className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono"
                                       />
                                     </div>
-
                                     <div className="sm:col-span-3">
                                       <label className="text-[10px] text-slate-400 font-semibold block mb-1">
                                         {t.teacherRemarkInputLabel}
@@ -4936,9 +4888,7 @@ export default function TeacherMasterDashboard() {
                                         type="text"
                                         placeholder={t.teacherRemarkPlaceholder}
                                         value={remarkInputs[res.id] ?? ''}
-                                        onChange={(e) =>
-                                          setRemarkInputs((prev) => ({ ...prev, [res.id]: e.target.value }))
-                                        }
+                                        onChange={(e) => setRemarkInputs((prev) => ({ ...prev, [res.id]: e.target.value }))}
                                         className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
                                       />
                                     </div>
@@ -4949,9 +4899,10 @@ export default function TeacherMasterDashboard() {
                                       type="button"
                                       disabled={savingFeedbackId === res.id}
                                       onClick={() => handleSaveSubmissionFeedback(res.id)}
-                                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition cursor-pointer disabled:opacity-50"
+                                      className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
                                     >
-                                      {savingFeedbackId === res.id ? t.saving : t.saveRemarkMarksBtn}
+                                      {savingFeedbackId === res.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                                      <span>{t.saveRemarkMarksBtn}</span>
                                     </button>
                                   </div>
                                 </div>
@@ -4966,29 +4917,29 @@ export default function TeacherMasterDashboard() {
 
                 <div className="space-y-3">
                   <h4 className="text-xs font-bold text-white flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-emerald-400" /> {t.zoomAttendanceHistory}
+                    <Calendar className="w-4 h-4 text-blue-400" /> {t.zoomAttendanceHistory}
                   </h4>
 
                   {studentAttendanceLogs.length === 0 ? (
-                    <div className="p-6 rounded-2xl bg-[#070b14] border border-slate-800 text-center text-slate-500 text-xs">
+                    <div className="p-4 rounded-2xl bg-[#070b14] border border-slate-800 text-center text-slate-500 text-xs">
                       {t.noAttendanceRecords}
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       {studentAttendanceLogs.map((att) => (
-                        <div key={att.id} className="p-3 bg-[#070b14] border border-slate-800/80 rounded-2xl flex items-center justify-between gap-2">
+                        <div key={att.id} className="p-3 bg-[#070b14] border border-slate-800/80 rounded-xl flex items-center justify-between gap-2 text-xs">
                           <div className="min-w-0">
-                            <h5 className="font-bold text-xs text-slate-200 truncate">{att.courses?.title || selectedCourse?.title}</h5>
+                            <p className="font-bold text-slate-200 truncate">{att.courses?.title || selectedCourse?.title || 'Live Class'}</p>
                             <span className="text-[10px] text-slate-500 font-mono">
-                              {new Date(att.marked_at).toLocaleDateString()} • {new Date(att.marked_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                              {new Date(att.marked_at).toLocaleDateString()} • {att.verified_minutes || att.duration_minutes || 0} {t.pdfMinsUnit}
                             </span>
                           </div>
-                          <span className={`text-[10px] font-bold px-2.5 py-1 rounded-lg border flex-shrink-0 ${
+                          <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full flex-shrink-0 ${
                             att.status === 'Present'
-                              ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                              : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
+                              ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                              : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
                           }`}>
-                            {att.status} ({att.verified_minutes || att.duration_minutes || 0}m)
+                            {att.status}
                           </span>
                         </div>
                       ))}
@@ -4998,29 +4949,28 @@ export default function TeacherMasterDashboard() {
 
               </div>
             )}
-
           </div>
         </div>
       )}
 
-      {/* CREATE NEW CLASS MODAL */}
+      {/* CREATE COURSE MODAL */}
       {showCreateModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="bg-[#0c1322] border border-slate-800 rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-5">
-            <h3 className="text-lg font-bold">{t.createNewClass}</h3>
-            <form onSubmit={handleCreateCourse} className="space-y-4">
+          <form onSubmit={handleCreateCourse} className="bg-[#0c1322] border border-slate-800 rounded-3xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+            <h3 className="text-base font-bold text-white">{t.createNewClass}</h3>
+            
+            <div className="space-y-3">
               <input
                 type="text" placeholder={t.classNamePlaceholder} value={newTitle}
-                onChange={(e) => setNewTitle(e.target.value)} className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-3 text-xs text-white" required
+                onChange={(e) => setNewTitle(e.target.value)} className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
               />
               <input
                 type="text" placeholder={t.gradePlaceholder} value={newGrade}
-                onChange={(e) => setNewGrade(e.target.value)} className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-3 text-xs text-white" required
+                onChange={(e) => setNewGrade(e.target.value)} className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
               />
               <select
-                value={newType}
-                onChange={(e) => setNewType(e.target.value)}
-                className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-3 text-xs text-white focus:outline-none"
+                value={newType} onChange={(e) => setNewType(e.target.value)}
+                className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
               >
                 <option value="Theory">Theory</option>
                 <option value="Revision">Revision</option>
@@ -5028,43 +4978,54 @@ export default function TeacherMasterDashboard() {
               </select>
               <input
                 type="number" placeholder={t.monthlyFeePlaceholder} value={newFee}
-                onChange={(e) => setNewFee(e.target.value)} className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-3 text-xs text-white" required
+                onChange={(e) => setNewFee(e.target.value)} className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
               />
-              <div className="flex justify-end gap-3 pt-2">
-                <button type="button" onClick={() => setShowCreateModal(false)} className="px-4 py-2 text-xs text-slate-400 cursor-pointer">{t.cancel}</button>
-                <button type="submit" disabled={isSubmittingCourse} className="px-6 py-2.5 bg-purple-600 rounded-xl text-xs font-bold cursor-pointer">{t.createClassBtn}</button>
-              </div>
-            </form>
-          </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button" onClick={() => setShowCreateModal(false)}
+                className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer"
+              >
+                {t.cancel}
+              </button>
+              <button
+                type="submit" disabled={isSubmittingCourse}
+                className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition cursor-pointer"
+              >
+                {isSubmittingCourse ? <Loader2 className="w-4 h-4 animate-spin" /> : t.createClassBtn}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
-      {/* EDIT CLASS MODAL */}
+      {/* EDIT COURSE MODAL */}
       {editingCourse && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="bg-[#0c1322] border border-slate-800 rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-5">
+          <form onSubmit={handleUpdateCourse} className="bg-[#0c1322] border border-slate-800 rounded-3xl w-full max-w-md p-6 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
+              <h3 className="text-base font-bold text-white flex items-center gap-2">
                 <Edit3 className="w-4 h-4 text-blue-400" />
                 <span>{t.editClassTitle}</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setEditingCourse(null)}
-                className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition cursor-pointer"
+                className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-
-            <form onSubmit={handleUpdateCourse} className="space-y-4">
+            
+            <div className="space-y-3">
               <div>
                 <label className="text-[11px] font-semibold text-slate-400 block mb-1">{t.classNamePlaceholder}</label>
                 <input
                   type="text"
                   value={editTitle}
                   onChange={(e) => setEditTitle(e.target.value)}
-                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-3 text-xs text-white"
+                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
                   required
                 />
               </div>
@@ -5075,7 +5036,7 @@ export default function TeacherMasterDashboard() {
                   type="text"
                   value={editGrade}
                   onChange={(e) => setEditGrade(e.target.value)}
-                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-3 text-xs text-white"
+                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
                   required
                 />
               </div>
@@ -5085,7 +5046,7 @@ export default function TeacherMasterDashboard() {
                 <select
                   value={editType}
                   onChange={(e) => setEditType(e.target.value)}
-                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-3 text-xs text-white focus:outline-none"
+                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
                 >
                   <option value="Theory">Theory</option>
                   <option value="Revision">Revision</option>
@@ -5100,30 +5061,30 @@ export default function TeacherMasterDashboard() {
                   min="0"
                   value={editFee}
                   onChange={(e) => setEditFee(e.target.value)}
-                  className="w-full bg-[#070b14] border border-emerald-500/40 rounded-xl px-4 py-3 text-xs text-white font-mono"
+                  className="w-full bg-[#070b14] border border-emerald-500/40 rounded-xl px-4 py-2.5 text-xs text-white font-mono"
                   required
                 />
               </div>
+            </div>
 
-              <div className="flex justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setEditingCourse(null)}
-                  className="px-4 py-2 text-xs text-slate-400 hover:text-white cursor-pointer"
-                >
-                  {t.cancel}
-                </button>
-                <button
-                  type="submit"
-                  disabled={isUpdatingCourse}
-                  className="px-6 py-2.5 bg-blue-600 hover:bg-blue-500 rounded-xl text-xs font-bold text-white cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
-                >
-                  {isUpdatingCourse && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  <span>{isUpdatingCourse ? t.saving : t.saveClassChangesBtn}</span>
-                </button>
-              </div>
-            </form>
-          </div>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingCourse(null)}
+                className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer"
+              >
+                {t.cancel}
+              </button>
+              <button
+                type="submit"
+                disabled={isUpdatingCourse}
+                className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition cursor-pointer flex items-center gap-1.5"
+              >
+                {isUpdatingCourse ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                <span>{t.saveClassChangesBtn}</span>
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>
