@@ -116,29 +116,96 @@ function ReportContent() {
     if (!studentId) return;
     const loadReport = async () => {
       setLoading(true);
-      const { data: stu } = await supabase
+
+      // 1. Check Physical Class Student first
+      const { data: physStu } = await supabase
         .from('physical_students')
         .select('*')
         .eq('id', studentId)
-        .single();
+        .maybeSingle();
 
-      if (stu) {
-        setStudent(stu);
+      if (physStu) {
+        setStudent(physStu);
         const [{ data: att }, { data: mrk }] = await Promise.all([
           supabase
             .from('physical_attendance')
             .select('*')
-            .eq('student_id', stu.id)
+            .eq('student_id', physStu.id)
             .order('attendance_date', { ascending: false }),
           supabase
             .from('physical_marks')
             .select('*')
-            .eq('student_id', stu.id)
+            .eq('student_id', physStu.id)
             .order('exam_date', { ascending: false })
         ]);
         setAttendance(att || []);
         setMarks(mrk || []);
+        setLoading(false);
+        return;
       }
+
+      // 2. Fallback: Check LMS Student table ('students')
+      const { data: lmsStu } = await supabase
+        .from('students')
+        .select('*')
+        .eq('id', studentId)
+        .maybeSingle();
+
+      if (lmsStu) {
+        const [{ data: enrRows }, { data: lmsAtt }, { data: lmsSubs }] = await Promise.all([
+          supabase
+            .from('enrollments')
+            .select('courses(title)')
+            .eq('student_id', lmsStu.id),
+          supabase
+            .from('attendance')
+            .select('*, courses(title)')
+            .eq('student_id', lmsStu.id)
+            .order('marked_at', { ascending: false }),
+          supabase
+            .from('quiz_submissions')
+            .select('*, quizzes(title, total_marks)')
+            .eq('student_id', lmsStu.id)
+            .order('submitted_at', { ascending: false })
+        ]);
+
+        const enrolledTitles = (enrRows || [])
+          .map((e: any) => e.courses?.title)
+          .filter(Boolean)
+          .join(', ');
+
+        setStudent({
+          ...lmsStu,
+          class_name: enrolledTitles || lmsStu.grade || 'LMS Student'
+        });
+
+        const normalizedAtt = (lmsAtt || []).map((a: any) => ({
+          id: a.id,
+          class_topic: a.courses?.title || 'Live Zoom Class',
+          attendance_date: a.marked_at
+            ? new Date(a.marked_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Colombo' })
+            : '',
+          status:
+            a.status === 'Present' || !String(a.status || '').startsWith('Joined')
+              ? 'Present'
+              : 'Absent'
+        }));
+
+        const normalizedMarks = (lmsSubs || []).map((s: any) => ({
+          id: s.id,
+          exam_title: s.quizzes?.title || 'Online Exam',
+          exam_date: s.submitted_at
+            ? new Date(s.submitted_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Colombo' })
+            : '',
+          marks_obtained: Number(s.score ?? 0),
+          total_marks: Number(s.quizzes?.total_marks ?? 100),
+          teacher_remark: s.teacher_feedback || ''
+        }));
+
+        setAttendance(normalizedAtt);
+        setMarks(normalizedMarks);
+      }
+
       setLoading(false);
     };
 
