@@ -743,8 +743,17 @@ export default function TeacherMasterDashboard() {
   const [studentMgmtSubTab, setStudentMgmtSubTab] = useState<'lms' | 'physical'>('lms');
   const [allGlobalStudents, setAllGlobalStudents] = useState<any[]>([]);
   const [globalStudentSearch, setGlobalStudentSearch] = useState('');
+  const [classStudentSearch, setClassStudentSearch] = useState('');
   const [selectedPhysicalCourseId, setSelectedPhysicalCourseId] = useState<string>('');
   const [physicalCourseStudents, setPhysicalCourseStudents] = useState<any[]>([]);
+
+  // Edit Student Modal States
+  const [editingStudent, setEditingStudent] = useState<any | null>(null);
+  const [editStudentName, setEditStudentName] = useState('');
+  const [editStudentIndex, setEditStudentIndex] = useState('');
+  const [editStudentPhone, setEditStudentPhone] = useState('');
+  const [editStudentPassword, setEditStudentPassword] = useState('');
+  const [isUpdatingStudent, setIsUpdatingStudent] = useState(false);
 
   const [courses, setCourses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1220,6 +1229,7 @@ export default function TeacherMasterDashboard() {
 
   const openCourseManager = async (course: any) => {
     setSelectedCourse(course);
+    setClassStudentSearch('');
     setMeetingTopic(course.title + ' - Live Class');
     setMeetingDescription('');
     setEnrollClassSelections({ [course.id]: 'full' });
@@ -1315,6 +1325,82 @@ export default function TeacherMasterDashboard() {
       .eq('course_id', courseId)
       .order('created_at', { ascending: false });
     if (qz) setQuizzes(qz);
+  };
+
+  const handleOpenEditStudent = (st: any) => {
+    setEditingStudent(st);
+    setEditStudentName(st.full_name || '');
+    setEditStudentIndex(st.index_number || '');
+    setEditStudentPhone(st.whatsapp_number || '');
+    setEditStudentPassword(st.password || '');
+  };
+
+  const handleUpdateStudent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingStudent || !editStudentName.trim() || !editStudentIndex.trim()) return;
+    setIsUpdatingStudent(true);
+
+    try {
+      const { error } = await supabase
+        .from('students')
+        .update({
+          full_name: editStudentName.trim(),
+          index_number: editStudentIndex.trim(),
+          whatsapp_number: editStudentPhone.trim() || '0770000000',
+          password: editStudentPassword.trim() || editingStudent.password || '123456'
+        })
+        .eq('id', editingStudent.id);
+
+      if (error) throw new Error(error.message);
+
+      setEditingStudent(null);
+      if (selectedCourse) {
+        await loadCourseDetails(selectedCourse.id);
+      }
+      if (mainView === 'student_management') {
+        await loadGlobalStudentsDirectory();
+        if (selectedPhysicalCourseId) {
+          await loadPhysicalClassStudents(selectedPhysicalCourseId);
+        }
+      }
+      alert(lang === 'ta' ? 'மாணவர் விவரங்கள் வெற்றிகரமாகப் புதுப்பிக்கப்பட்டன!' : 'Student details updated successfully!');
+    } catch (err: any) {
+      alert('Error updating student: ' + err.message);
+    } finally {
+      setIsUpdatingStudent(false);
+    }
+  };
+
+  const handleDeleteStudent = async (st: any) => {
+    const confirmMsg =
+      lang === 'ta'
+        ? `"${st.full_name}" (${st.index_number}) மாணவரை நிச்சயமாக நீக்க விரும்புகிறீர்களா?`
+        : `Are you sure you want to delete student "${st.full_name}" (${st.index_number})?`;
+    if (!confirm(confirmMsg)) return;
+
+    try {
+      await Promise.all([
+        supabase.from('enrollments').delete().eq('student_id', st.id),
+        supabase.from('slips').delete().eq('student_id', st.id),
+        supabase.from('attendance').delete().eq('student_id', st.id),
+        supabase.from('quiz_submissions').delete().eq('student_id', st.id)
+      ]);
+
+      const { error } = await supabase.from('students').delete().eq('id', st.id);
+      if (error) throw new Error(error.message);
+
+      if (selectedCourse) {
+        await loadCourseDetails(selectedCourse.id);
+      }
+      if (mainView === 'student_management') {
+        await loadGlobalStudentsDirectory();
+        if (selectedPhysicalCourseId) {
+          await loadPhysicalClassStudents(selectedPhysicalCourseId);
+        }
+      }
+    } catch (err: any) {
+      alert('Error deleting student: ' + err.message);
+    }
   };
 
   const handleToggleEnrollClass = (cId: string) => {
@@ -2647,6 +2733,16 @@ export default function TeacherMasterDashboard() {
     );
   });
 
+  const filteredClassStudents = students.filter((st) => {
+    const q = classStudentSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      String(st.full_name || '').toLowerCase().includes(q) ||
+      String(st.index_number || '').toLowerCase().includes(q) ||
+      String(st.whatsapp_number || '').toLowerCase().includes(q)
+    );
+  });
+
   const activePhysicalCourseObj = courses.find((c) => String(c.id) === String(selectedPhysicalCourseId)) || courses[0] || null;
 
   const pendingSlipsCount = slips.filter((s) => !s.status || s.status === 'Pending').length;
@@ -3009,6 +3105,24 @@ export default function TeacherMasterDashboard() {
                             >
                               <Unlock className="w-3.5 h-3.5" />
                               <span>{t.btnUnlock}</span>
+                            </button>
+
+                            <button
+                              onClick={() => handleOpenEditStudent(st)}
+                              title="Edit Student"
+                              className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-blue-600 text-slate-300 hover:text-white border border-slate-700 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                              <span>Edit</span>
+                            </button>
+
+                            <button
+                              onClick={() => handleDeleteStudent(st)}
+                              title="Delete Student"
+                              className="px-3 py-2 rounded-xl bg-red-600/15 hover:bg-red-600 text-red-400 hover:text-white border border-red-500/30 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Delete</span>
                             </button>
                           </div>
                         </div>
@@ -3459,13 +3573,24 @@ export default function TeacherMasterDashboard() {
               <div className="space-y-6">
                 {/* Enrolled Students & Parent Reports */}
                 <div className="bg-[#0c1322] border border-slate-800/80 p-6 rounded-3xl space-y-4 shadow-xl">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <h3 className="font-bold text-sm text-white flex items-center gap-2">
                       <Users className="w-4 h-4 text-purple-400" /> {t.enrolledStudentsTitle}
                     </h3>
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <div className="relative w-full sm:w-64">
+                        <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          placeholder={t.searchStudentsPlaceholder}
+                          value={classStudentSearch}
+                          onChange={(e) => setClassStudentSearch(e.target.value)}
+                          className="w-full bg-[#070b14] border border-slate-700 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-purple-500"
+                        />
+                      </div>
+
                       <span className="text-xs text-slate-400">
-                        {students.length} {t.totalLabel} {currentMonth ? `• ${formatMonthLabel(currentMonth, lang)}` : ''}
+                        {filteredClassStudents.length} / {students.length} {t.totalLabel} {currentMonth ? `• ${formatMonthLabel(currentMonth, lang)}` : ''}
                       </span>
                       <button
                         type="button"
@@ -3477,11 +3602,11 @@ export default function TeacherMasterDashboard() {
                     </div>
                   </div>
 
-                  {students.length === 0 ? (
+                  {filteredClassStudents.length === 0 ? (
                     <p className="text-xs text-slate-500 py-8 text-center">{t.noStudentsYet}</p>
                   ) : (
                     <div className="space-y-3 max-h-[560px] overflow-y-auto pr-1">
-                      {students.map((st) => {
+                      {filteredClassStudents.map((st) => {
                         const hasExt = Boolean(todayStr && st.access_until && todayStr <= st.access_until);
                         const inGrace = Boolean(todayStr) && dayOfMonth <= 5;
                         const isAdvanceWindow = Boolean(todayStr) && dayOfMonth >= 25;
@@ -3575,6 +3700,24 @@ export default function TeacherMasterDashboard() {
                               >
                                 <Unlock className="w-3.5 h-3.5" />
                                 <span>{t.btnUnlock}</span>
+                              </button>
+
+                              <button
+                                onClick={() => handleOpenEditStudent(st)}
+                                title="Edit Student"
+                                className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-blue-600 text-slate-300 hover:text-white border border-slate-700 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                                <span>Edit</span>
+                              </button>
+
+                              <button
+                                onClick={() => handleDeleteStudent(st)}
+                                title="Delete Student"
+                                className="px-3 py-2 rounded-xl bg-red-600/15 hover:bg-red-600 text-red-400 hover:text-white border border-red-500/30 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Delete</span>
                               </button>
                             </div>
                           </div>
@@ -4812,31 +4955,28 @@ export default function TeacherMasterDashboard() {
                               <div className="space-y-1">
                                 <div className="flex items-center gap-2">
                                   <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-purple-500/10 text-purple-400 border border-purple-500/20">
-                                    {res.quizzes?.assessment_type === 'Online Exam' ? t.strictOnlineExam : t.practiceQuiz}
+                                    {res.quizzes?.assessment_type || 'Quiz'}
                                   </span>
                                   <h5 className="font-bold text-xs text-white">{res.quizzes?.title || 'Online Exam'}</h5>
                                 </div>
-                                <div className="flex flex-wrap items-center gap-3 text-[10px] text-slate-500 font-mono">
-                                  <span>
-                                    {t.dateLabel}: {new Date(res.submitted_at).toLocaleDateString()} • {new Date(res.submitted_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                                  </span>
-                                  {Number(res.tab_switches || 0) > 0 && (
-                                    <span className="text-red-400 font-bold">
-                                      ⚠️ {t.tabSwitches}: {res.tab_switches}
-                                    </span>
-                                  )}
-                                </div>
-                                {res.teacher_feedback && !isExpanded && (
-                                  <p className="text-[11px] text-blue-300 bg-blue-500/10 px-2.5 py-1 rounded-lg border border-blue-500/20 w-fit mt-1">
-                                    {t.remarkLabel}: {res.teacher_feedback}
+                                <p className="text-[11px] text-slate-400">
+                                  {t.dateLabel}: {new Date(res.submitted_at).toLocaleDateString()} • {t.tabSwitches}:{' '}
+                                  <strong className={res.tab_switches > 0 ? 'text-red-400' : 'text-slate-300'}>
+                                    {res.tab_switches || 0}
+                                  </strong>
+                                </p>
+                                {res.teacher_feedback && (
+                                  <p className="text-[11px] text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-lg inline-block mt-1">
+                                    💬 {t.remarkLabel}: {res.teacher_feedback}
                                   </p>
                                 )}
                               </div>
-                              
-                              <div className="flex items-center gap-2.5">
-                                <span className="text-xs font-mono font-bold text-emerald-400 bg-emerald-500/10 px-3 py-1.5 rounded-xl border border-emerald-500/20">
+
+                              <div className="flex items-center gap-3">
+                                <span className="font-mono font-bold text-xs bg-[#131c31] px-3 py-1.5 rounded-xl border border-slate-700 text-emerald-400">
                                   {t.scoreLabel}: {res.score} / {res.quizzes?.total_marks || 100}
                                 </span>
+
                                 <button
                                   type="button"
                                   onClick={() => handleToggleSubmissionDetails(res)}
@@ -4850,76 +4990,67 @@ export default function TeacherMasterDashboard() {
                             </div>
 
                             {isExpanded && (
-                              <div className="border-t border-slate-800 bg-[#0c1322]/70 p-4 space-y-4">
+                              <div className="border-t border-slate-800 p-4 bg-[#0c1322]/70 space-y-4">
                                 <div className="space-y-2.5">
-                                  <span className="text-[11px] font-bold text-slate-300 block">
-                                    {t.answersBreakdown} ({res.quizzes?.title}):
-                                  </span>
-
+                                  <span className="text-[11px] font-bold text-slate-400 block">{t.answersBreakdown}:</span>
                                   {qList.length === 0 ? (
                                     <p className="text-xs text-slate-500">{t.loadingQuestions}</p>
                                   ) : (
                                     qList.map((qItem: any, idx: number) => {
-                                      const rawAns = ansObj[qItem.id] !== undefined ? ansObj[qItem.id] : ansObj[idx];
+                                      const studentAns = ansObj[qItem.id];
                                       const isFree = qItem.question_type === 'free_answer';
 
-                                      if (isFree) {
-                                        return (
-                                          <div key={qItem.id} className="p-3 rounded-xl bg-[#070b14] border border-slate-800 space-y-1.5">
-                                            <p className="text-xs font-bold text-white">
-                                              {idx + 1}. {qItem.question_text} <span className="text-[10px] text-slate-400">({qItem.marks} {t.marksShort})</span>
-                                            </p>
-                                            <p className="text-xs text-blue-300">
-                                              {t.studentAnswerLabel}: <strong className="text-white">{rawAns || t.noAnswerSubmitted}</strong>
-                                            </p>
-                                            {qItem.sample_answer && (
-                                              <p className="text-[11px] text-emerald-400">
-                                                {t.expectedAnswerLabel}: {qItem.sample_answer}
-                                              </p>
-                                            )}
-                                          </div>
-                                        );
-                                      }
-
-                                      const chosenIdx = typeof rawAns === 'number' ? rawAns : Number(rawAns);
-                                      const hasAnswered = rawAns !== undefined && rawAns !== null && !isNaN(chosenIdx);
-                                      const isRight = hasAnswered && chosenIdx === qItem.correct_option;
-
                                       return (
-                                        <div key={qItem.id} className="p-3 rounded-xl bg-[#070b14] border border-slate-800 space-y-1.5">
+                                        <div key={qItem.id} className="p-3 rounded-xl bg-[#070b14] border border-slate-800 space-y-1.5 text-xs">
                                           <div className="flex items-start justify-between gap-2">
-                                            <p className="text-xs font-bold text-white">
-                                              {idx + 1}. {qItem.question_text}
+                                            <p className="font-bold text-slate-200">
+                                              Q{idx + 1}. {qItem.question_text}
                                             </p>
-                                            {isRight ? (
-                                              <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20 flex-shrink-0">
-                                                +{qItem.marks} {t.marksShort}
-                                              </span>
-                                            ) : (
-                                              <span className="text-[10px] font-bold text-red-400 bg-red-500/10 px-2 py-0.5 rounded border border-red-500/20 flex-shrink-0">
-                                                0 / {qItem.marks}
-                                              </span>
-                                            )}
+                                            <span className="text-[10px] font-mono text-slate-400 flex-shrink-0">
+                                              ({qItem.marks || 10} {t.marksShort})
+                                            </span>
                                           </div>
 
-                                          <div className="text-[11px] space-y-0.5">
-                                            <p className={isRight ? 'text-emerald-400' : 'text-red-400'}>
-                                              {t.studentSelectedLabel}:{' '}
-                                              <strong>
-                                                {hasAnswered
-                                                  ? `${t.optionLabel} ${chosenIdx + 1}: ${qItem.options?.[chosenIdx] || ''}`
-                                                  : t.timedOutUnanswered}
-                                              </strong>
-                                            </p>
-                                            {!isRight && (
-                                              <p className="text-emerald-400">
-                                                {t.correctAnswerLabel}:{' '}
-                                                <strong>
-                                                  {t.optionLabel} {qItem.correct_option + 1}: {qItem.options?.[qItem.correct_option] || ''}
-                                                </strong>
+                                          {isFree ? (
+                                            <div className="space-y-1 pt-1">
+                                              <p className="text-[11px] text-amber-300">
+                                                <strong>{t.studentAnswerLabel}:</strong>{' '}
+                                                {studentAns && String(studentAns).trim() !== '' ? (
+                                                  <span className="text-white">{String(studentAns)}</span>
+                                                ) : (
+                                                  <span className="text-red-400 italic">{t.noAnswerSubmitted}</span>
+                                                )}
                                               </p>
-                                            )}
-                                          </div>
+                                              {qItem.sample_answer && (
+                                                <p className="text-[11px] text-emerald-400">
+                                                  <strong>{t.expectedAnswerLabel}:</strong> {qItem.sample_answer}
+                                                </p>
+                                              )}
+                                            </div>
+                                          ) : (
+                                            <div className="space-y-1 pt-1">
+                                              <p className="text-[11px]">
+                                                <span className="text-slate-400">{t.studentSelectedLabel}: </span>
+                                                {typeof studentAns === 'number' && qItem.options?.[studentAns] ? (
+                                                  <span
+                                                    className={
+                                                      studentAns === qItem.correct_option
+                                                        ? 'text-emerald-400 font-bold'
+                                                        : 'text-red-400 font-bold'
+                                                    }
+                                                  >
+                                                    {qItem.options[studentAns]}
+                                                  </span>
+                                                ) : (
+                                                  <span className="text-red-400 italic">{t.timedOutUnanswered}</span>
+                                                )}
+                                              </p>
+                                              <p className="text-[11px] text-emerald-400">
+                                                <strong>{t.correctAnswerLabel}:</strong>{' '}
+                                                {qItem.options?.[qItem.correct_option] || `Option ${qItem.correct_option + 1}`}
+                                              </p>
+                                            </div>
+                                          )}
                                         </div>
                                       );
                                     })
@@ -4927,18 +5058,19 @@ export default function TeacherMasterDashboard() {
                                 </div>
 
                                 <div className="p-4 rounded-2xl bg-[#131c31] border border-purple-500/30 space-y-3">
-                                  <h6 className="text-xs font-bold text-white flex items-center gap-1.5">
-                                    <MessageSquare className="w-4 h-4 text-purple-400" /> {t.teacherRemarkReviewTitle} &ldquo;{res.quizzes?.title}&rdquo;
+                                  <h6 className="text-xs font-bold text-purple-300 flex items-center gap-1.5">
+                                    <MessageSquare className="w-3.5 h-3.5" /> {t.teacherRemarkReviewTitle} {res.quizzes?.title}
                                   </h6>
 
                                   <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                                     <div>
                                       <label className="text-[10px] text-slate-400 font-semibold block mb-1">
-                                        {t.finalMarksLabel} (Max: {res.quizzes?.total_marks || 100})
+                                        {t.finalMarksLabel} (Max {res.quizzes?.total_marks || 100})
                                       </label>
                                       <input
                                         type="number"
                                         min="0"
+                                        max={res.quizzes?.total_marks || 1000}
                                         value={scoreInputs[res.id] ?? res.score}
                                         onChange={(e) =>
                                           setScoreInputs((prev) => ({ ...prev, [res.id]: e.target.value }))
@@ -4968,7 +5100,7 @@ export default function TeacherMasterDashboard() {
                                       type="button"
                                       disabled={savingFeedbackId === res.id}
                                       onClick={() => handleSaveSubmissionFeedback(res.id)}
-                                      className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                                     >
                                       {savingFeedbackId === res.id ? (
                                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -4988,9 +5120,9 @@ export default function TeacherMasterDashboard() {
                   )}
                 </div>
 
-                <div className="space-y-3">
+                <div className="space-y-2.5">
                   <h4 className="text-xs font-bold text-white flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-emerald-400" /> {t.zoomAttendanceHistory}
+                    <Calendar className="w-4 h-4 text-blue-400" /> {t.zoomAttendanceHistory}
                   </h4>
 
                   {studentAttendanceLogs.length === 0 ? (
@@ -4998,22 +5130,21 @@ export default function TeacherMasterDashboard() {
                       {t.noAttendanceRecords}
                     </div>
                   ) : (
-                    <div className="space-y-2">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                       {studentAttendanceLogs.map((att) => (
-                        <div key={att.id} className="p-3.5 bg-[#070b14] border border-slate-800 rounded-2xl flex items-center justify-between gap-2">
+                        <div key={att.id} className="p-3 bg-[#070b14] border border-slate-800/80 rounded-xl flex items-center justify-between text-xs">
                           <div>
-                            <h5 className="font-bold text-xs text-white">{att.courses?.title || 'Science Class'}</h5>
-                            <span className="text-[10px] text-slate-500 font-mono">
-                              {new Date(att.marked_at).toLocaleDateString()} • {new Date(att.marked_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                              {att.verified_minutes ? ` • ${att.verified_minutes} ${t.pdfMinsUnit}` : ''}
+                            <span className="font-semibold text-slate-200 block">{att.courses?.title || 'Live Zoom Class'}</span>
+                            <span className="text-[10px] text-slate-500">
+                              {new Date(att.marked_at).toLocaleDateString()} • {att.verified_minutes || att.duration_minutes || 0} {t.pdfMinsUnit}
                             </span>
                           </div>
-                          <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${
+                          <span className={`px-2 py-0.5 rounded-md font-bold text-[10px] ${
                             att.status === 'Present'
                               ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
                               : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
                           }`}>
-                            {att.status || 'Present'}
+                            {att.status}
                           </span>
                         </div>
                       ))}
@@ -5031,27 +5162,33 @@ export default function TeacherMasterDashboard() {
       {/* CREATE COURSE MODAL */}
       {showCreateModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <form onSubmit={handleCreateCourse} className="bg-[#0c1322] border border-slate-800 rounded-3xl p-8 w-full max-w-md space-y-5 shadow-2xl">
-            <h3 className="text-lg font-bold">{t.createNewClass}</h3>
-            <div className="space-y-3">
-              <input
-                type="text" placeholder={t.classNamePlaceholder} value={newTitle}
-                onChange={(e) => setNewTitle(e.target.value)} className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-3 text-xs text-white" required
-              />
-              <input
-                type="text" placeholder={t.gradePlaceholder} value={newGrade}
-                onChange={(e) => setNewGrade(e.target.value)} className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-3 text-xs text-white" required
-              />
-              <input
-                type="number" placeholder={t.monthlyFeePlaceholder} value={newFee}
-                onChange={(e) => setNewFee(e.target.value)} className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-3 text-xs text-white" required
-              />
-            </div>
+          <form onSubmit={handleCreateCourse} className="bg-[#0c1322] border border-slate-800 rounded-3xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+            <h3 className="text-base font-bold text-white">{t.createNewClass}</h3>
+            
+            <input
+              type="text" placeholder={t.classNamePlaceholder} value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)} className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
+            />
+            <input
+              type="text" placeholder={t.gradePlaceholder} value={newGrade}
+              onChange={(e) => setNewGrade(e.target.value)} className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
+            />
+            <select
+              value={newType} onChange={(e) => setNewType(e.target.value)}
+              className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
+            >
+              <option value="Theory">Theory</option>
+              <option value="Revision">Revision</option>
+              <option value="Paper Class">Paper Class</option>
+            </select>
+            <input
+              type="number" placeholder={t.monthlyFeePlaceholder} value={newFee}
+              onChange={(e) => setNewFee(e.target.value)} className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
+            />
+
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setShowCreateModal(false)} className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer">{t.cancel}</button>
-              <button type="submit" disabled={isSubmittingCourse} className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold cursor-pointer">
-                {t.createClassBtn}
-              </button>
+              <button type="submit" disabled={isSubmittingCourse} className="px-5 py-2 rounded-xl bg-purple-600 text-white text-xs font-bold cursor-pointer">{t.createClassBtn}</button>
             </div>
           </form>
         </div>
@@ -5060,16 +5197,16 @@ export default function TeacherMasterDashboard() {
       {/* EDIT COURSE MODAL */}
       {editingCourse && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <form onSubmit={handleUpdateCourse} className="bg-[#0c1322] border border-slate-800 rounded-3xl p-8 w-full max-w-md space-y-5 shadow-2xl">
+          <form onSubmit={handleUpdateCourse} className="bg-[#0c1322] border border-slate-800 rounded-3xl w-full max-w-md p-6 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
+              <h3 className="text-base font-bold text-white flex items-center gap-2">
                 <Edit3 className="w-4 h-4 text-blue-400" />
                 <span>{t.editClassTitle}</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setEditingCourse(null)}
-                className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white cursor-pointer"
+                className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -5082,7 +5219,7 @@ export default function TeacherMasterDashboard() {
                   type="text"
                   value={editTitle}
                   onChange={(e) => setEditTitle(e.target.value)}
-                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-3 text-xs text-white"
+                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
                   required
                 />
               </div>
@@ -5093,21 +5230,22 @@ export default function TeacherMasterDashboard() {
                   type="text"
                   value={editGrade}
                   onChange={(e) => setEditGrade(e.target.value)}
-                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-3 text-xs text-white"
+                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
                   required
                 />
               </div>
 
               <div>
                 <label className="text-[11px] font-semibold text-slate-300 block mb-1">{t.classTypeLabel}</label>
-                <input
-                  type="text"
+                <select
                   value={editType}
                   onChange={(e) => setEditType(e.target.value)}
-                  placeholder="Theory / Revision / Paper"
-                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-3 text-xs text-white"
-                  required
-                />
+                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
+                >
+                  <option value="Theory">Theory</option>
+                  <option value="Revision">Revision</option>
+                  <option value="Paper Class">Paper Class</option>
+                </select>
               </div>
 
               <div>
@@ -5117,7 +5255,7 @@ export default function TeacherMasterDashboard() {
                   min="0"
                   value={editFee}
                   onChange={(e) => setEditFee(e.target.value)}
-                  className="w-full bg-[#070b14] border border-emerald-500/40 rounded-xl px-4 py-3 text-xs text-white font-mono"
+                  className="w-full bg-[#070b14] border border-emerald-500/40 rounded-xl px-4 py-2.5 text-xs text-white font-mono"
                   required
                 />
               </div>
@@ -5127,16 +5265,101 @@ export default function TeacherMasterDashboard() {
               <button
                 type="button"
                 onClick={() => setEditingCourse(null)}
-                className="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer"
               >
                 {t.cancel}
               </button>
               <button
                 type="submit"
                 disabled={isUpdatingCourse}
-                className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
               >
                 {isUpdatingCourse && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>{t.saveClassChangesBtn}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* EDIT STUDENT MODAL */}
+      {editingStudent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <form onSubmit={handleUpdateStudent} className="bg-[#0c1322] border border-slate-800 rounded-3xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 className="text-base font-bold text-white flex items-center gap-2">
+                <Edit3 className="w-4 h-4 text-blue-400" />
+                <span>{lang === 'ta' ? 'மாணவர் விவரங்களைத் திருத்து' : 'Edit Student Details'}</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditingStudent(null)}
+                className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="text-[11px] font-semibold text-slate-300 block mb-1">{t.fullName}</label>
+                <input
+                  type="text"
+                  value={editStudentName}
+                  onChange={(e) => setEditStudentName(e.target.value)}
+                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="text-[11px] font-semibold text-purple-300 block mb-1">{t.userLabel} (Index Number)</label>
+                <input
+                  type="text"
+                  value={editStudentIndex}
+                  onChange={(e) => setEditStudentIndex(e.target.value)}
+                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white font-mono"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="text-[11px] font-semibold text-slate-300 block mb-1">{t.whatsappNumber}</label>
+                <input
+                  type="text"
+                  value={editStudentPhone}
+                  onChange={(e) => setEditStudentPhone(e.target.value)}
+                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white font-mono"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="text-[11px] font-semibold text-emerald-400 block mb-1">{t.password}</label>
+                <input
+                  type="text"
+                  value={editStudentPassword}
+                  onChange={(e) => setEditStudentPassword(e.target.value)}
+                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white font-mono"
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingStudent(null)}
+                className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer"
+              >
+                {t.cancel}
+              </button>
+              <button
+                type="submit"
+                disabled={isUpdatingStudent}
+                className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+              >
+                {isUpdatingStudent && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>{t.saveClassChangesBtn}</span>
               </button>
             </div>
