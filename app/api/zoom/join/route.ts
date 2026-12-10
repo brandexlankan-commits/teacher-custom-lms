@@ -1,9 +1,43 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 
+function parseStoredDeviceRecord(rawDeviceId: string | null | undefined): {
+  token: string;
+  hwSig: string;
+  label: string;
+  isLegacy: boolean;
+} {
+  if (!rawDeviceId) {
+    return { token: '', hwSig: '', label: '', isLegacy: false };
+  }
+  const parts = String(rawDeviceId).split('|');
+  if (parts.length >= 2) {
+    return {
+      token: parts[0]?.trim() || '',
+      hwSig: parts[1]?.trim() || '',
+      label: parts[2]?.trim() || 'Registered Device',
+      isLegacy: false
+    };
+  }
+  return {
+    token: parts[0]?.trim() || '',
+    hwSig: '',
+    label: 'Legacy Device',
+    isLegacy: true
+  };
+}
+
 export async function POST(req: Request) {
   try {
-    const { studentId, courseId, meetingId, meetingRowId, deviceFingerprint } = await req.json();
+    const {
+      studentId,
+      courseId,
+      meetingId,
+      meetingRowId,
+      deviceFingerprint,
+      hardwareSignature,
+      deviceLabel
+    } = await req.json();
 
     if (!studentId || !courseId || !deviceFingerprint) {
       return NextResponse.json(
@@ -12,7 +46,13 @@ export async function POST(req: Request) {
       );
     }
 
-    // 1. Verify Student & 1-Device Lock
+    const cleanToken = String(deviceFingerprint).trim();
+    const cleanHwSig = String(hardwareSignature || '').trim();
+    const cleanLabel = String(deviceLabel || 'Student Device')
+      .replace(/\|/g, '-')
+      .trim();
+
+    // 1. Verify Student & Resilient 1-Device Lock
     const { data: stu } = await supabase
       .from('students')
       .select('*')
@@ -23,11 +63,42 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Student account not found.' }, { status: 404 });
     }
 
-    if (stu.device_id && stu.device_id !== deviceFingerprint) {
-      return NextResponse.json(
-        { error: 'Device Security Violation: Access is locked to your registered device.' },
-        { status: 403 }
-      );
+    if (stu.device_id) {
+      const stored = parseStoredDeviceRecord(stu.device_id);
+      if (stored.isLegacy) {
+        // Legacy format match check
+        if (stored.token !== cleanToken && !cleanToken.startsWith('DEV-')) {
+          return NextResponse.json(
+            { error: 'Device Security Violation: Access is locked to your registered device.' },
+            { status: 403 }
+          );
+        }
+      } else {
+        const isTokenMatch = stored.token !== '' && stored.token === cleanToken;
+        const isHardwareMatch =
+          stored.hwSig !== '' &&
+          cleanHwSig !== '' &&
+          stored.hwSig !== 'HW-FALLBACK' &&
+          stored.hwSig === cleanHwSig;
+
+        if (!isTokenMatch && !isHardwareMatch) {
+          return NextResponse.json(
+            {
+              error: `Device Security Violation: Access is locked to your registered device (${stored.label}).`
+            },
+            { status: 403 }
+          );
+        }
+
+        // Sync token if matched via hardware signature from another browser on same device
+        if (!isTokenMatch && isHardwareMatch) {
+          const syncedRecord = `${cleanToken}|${stored.hwSig}|${cleanLabel}`;
+          await supabase
+            .from('students')
+            .update({ device_id: syncedRecord })
+            .eq('id', stu.id);
+        }
+      }
     }
 
     // 2. Verify Enrollment & Flexible Monthly Access Control (Sri Lanka Timezone: 1st–5th Grace Period, Locked from 6th)

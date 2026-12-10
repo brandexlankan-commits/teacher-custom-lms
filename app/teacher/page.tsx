@@ -13,7 +13,7 @@ import {
   Copy, Key, BarChart3, Award, Calendar, X, LogOut, Upload, Clock,
   ShieldAlert, MessageSquare, ChevronDown, ChevronUp, Edit3, RefreshCw,
   TrendingUp, TrendingDown, Minus, Printer, ShieldCheck, Globe, QrCode, FolderPlus,
-  Search, GraduationCap
+  Search, GraduationCap, Smartphone
 } from 'lucide-react';
 
 type Lang = 'en' | 'ta';
@@ -161,6 +161,7 @@ const UI_TEXT = {
     extendedUntil: 'Extended until',
     gracePeriodBadge: 'Grace Period (1st–5th)',
     paymentDueLocked: 'Payment Due (Locked)',
+    deviceNotLinked: 'Not Linked Yet',
     userLabel: 'User',
     passShortLabel: 'Pass',
     btnAccess: 'Access',
@@ -484,6 +485,7 @@ const UI_TEXT = {
     extendedUntil: 'நீட்டிக்கப்பட்ட திகதி:',
     gracePeriodBadge: 'சலுகைக் காலம் (1–5 திகதி)',
     paymentDueLocked: 'கட்டணம் நிலுவை (பூட்டப்பட்டுள்ளது)',
+    deviceNotLinked: 'சாதனம் இணைக்கப்படவில்லை',
     userLabel: 'பயனர்',
     passShortLabel: 'கடவுச்சொல்',
     btnAccess: 'அணுகல்',
@@ -685,6 +687,30 @@ const UI_TEXT = {
     pdfTeacherSig: 'வகுப்பு ஆசிரியர் கையொப்பம்'
   }
 } as const;
+
+function parseStudentDeviceDisplay(rawDeviceId: string | null | undefined): {
+  isLinked: boolean;
+  label: string;
+  shortId: string;
+} {
+  if (!rawDeviceId || String(rawDeviceId).trim() === '') {
+    return { isLinked: false, label: '', shortId: '' };
+  }
+  const parts = String(rawDeviceId).split('|');
+  if (parts.length >= 2) {
+    const token = parts[0]?.trim() || '';
+    const label = parts[2]?.trim() || 'Registered Device';
+    const shortId = token.replace(/^DEV-/, '').slice(0, 6).toUpperCase();
+    return { isLinked: true, label, shortId };
+  }
+  const cleanLegacy = String(rawDeviceId).trim();
+  const shortId = cleanLegacy.replace(/^DEV-/, '').slice(0, 6).toUpperCase();
+  return {
+    isLinked: true,
+    label: 'Legacy Device',
+    shortId
+  };
+}
 
 function getColomboDateInfo() {
   const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Colombo' });
@@ -3033,100 +3059,123 @@ export default function TeacherMasterDashboard() {
                     <p className="text-xs text-slate-500 py-8 text-center">{t.noStudentsYet}</p>
                   ) : (
                     <div className="space-y-3 max-h-[600px] overflow-y-auto pr-1">
-                      {filteredGlobalStudents.map((st) => (
-                        <div key={st.id} className="p-4 bg-[#131c31] border border-slate-700/60 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
-                          <div className="space-y-1.5 min-w-0">
-                            <h4 className="font-bold text-sm text-white">{st.full_name}</h4>
+                      {filteredGlobalStudents.map((st) => {
+                        const devInfo = parseStudentDeviceDisplay(st.device_id);
 
-                            <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
-                              <span className="bg-[#070b14] px-2.5 py-1 rounded-lg border border-slate-700 text-purple-400">
-                                {t.userLabel}: <strong>{st.index_number}</strong>
-                              </span>
-                              <span className="bg-[#070b14] px-2.5 py-1 rounded-lg border border-slate-700 text-emerald-400 flex items-center gap-1">
-                                <Key className="w-3 h-3" /> {t.passShortLabel}: <strong>{st.password || st.whatsapp_number || '123456'}</strong>
-                              </span>
-                              <span className="text-slate-400 text-[11px]">
-                                📱 {st.whatsapp_number}
-                              </span>
+                        return (
+                          <div key={st.id} className="p-4 bg-[#131c31] border border-slate-700/60 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+                            <div className="space-y-1.5 min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h4 className="font-bold text-sm text-white">{st.full_name}</h4>
+                                {devInfo.isLinked ? (
+                                  <span
+                                    title={`Device ID: ${st.device_id}`}
+                                    className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 flex items-center gap-1"
+                                  >
+                                    <Smartphone className="w-3 h-3 text-cyan-400" />
+                                    <span>{devInfo.label}</span>
+                                    {devInfo.shortId && (
+                                      <span className="font-mono text-[9px] text-cyan-200/80">(#{devInfo.shortId})</span>
+                                    )}
+                                  </span>
+                                ) : (
+                                  <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-slate-800/80 text-slate-400 border border-slate-700 flex items-center gap-1">
+                                    <Smartphone className="w-3 h-3 text-slate-500" />
+                                    <span>{t.deviceNotLinked}</span>
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+                                <span className="bg-[#070b14] px-2.5 py-1 rounded-lg border border-slate-700 text-purple-400">
+                                  {t.userLabel}: <strong>{st.index_number}</strong>
+                                </span>
+                                <span className="bg-[#070b14] px-2.5 py-1 rounded-lg border border-slate-700 text-emerald-400 flex items-center gap-1">
+                                  <Key className="w-3 h-3" /> {t.passShortLabel}: <strong>{st.password || st.whatsapp_number || '123456'}</strong>
+                                </span>
+                                <span className="text-slate-400 text-[11px]">
+                                  📱 {st.whatsapp_number}
+                                </span>
+                              </div>
+
+                              {st.enrollmentsList && st.enrollmentsList.length > 0 && (
+                                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                                  {st.enrollmentsList.map((enr: any) => (
+                                    <span
+                                      key={enr.id || enr.course_id}
+                                      className="text-[10px] font-semibold px-2 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30"
+                                    >
+                                      {enr.course_title} ({String(enr.payment_type || 'full').toUpperCase()})
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
                             </div>
 
-                            {st.enrollmentsList && st.enrollmentsList.length > 0 && (
-                              <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                                {st.enrollmentsList.map((enr: any) => (
-                                  <span
-                                    key={enr.id || enr.course_id}
-                                    className="text-[10px] font-semibold px-2 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30"
-                                  >
-                                    {enr.course_title} ({String(enr.payment_type || 'full').toUpperCase()})
-                                  </span>
-                                ))}
-                              </div>
-                            )}
-                          </div>
+                            <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
+                              {st.enrollmentsList?.[0]?.course_id && (
+                                <button
+                                  onClick={() => handleOpenAccessModal(st, st.enrollmentsList[0].course_id)}
+                                  className="px-3 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
+                                >
+                                  <ShieldCheck className="w-3.5 h-3.5" />
+                                  <span>{t.btnAccess}</span>
+                                </button>
+                              )}
 
-                          <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
-                            {st.enrollmentsList?.[0]?.course_id && (
                               <button
-                                onClick={() => handleOpenAccessModal(st, st.enrollmentsList[0].course_id)}
+                                onClick={() => handleOpenAssignClassesModal(st)}
+                                className="px-3 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/40 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
+                              >
+                                <FolderPlus className="w-3.5 h-3.5" />
+                                <span>{t.btnAddClass}</span>
+                              </button>
+
+                              <button
+                                onClick={() => handleOpenStudentReport(st)}
+                                className="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-1.5 transition cursor-pointer shadow-md shadow-blue-600/30"
+                              >
+                                <BarChart3 className="w-3.5 h-3.5" />
+                                <span>{t.btnReport}</span>
+                              </button>
+
+                              <button
+                                onClick={() => handleCopyStudentLogin(st)}
                                 className="px-3 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
                               >
-                                <ShieldCheck className="w-3.5 h-3.5" />
-                                <span>{t.btnAccess}</span>
+                                <Share2 className="w-3.5 h-3.5" />
+                                <span>{t.btnLogin}</span>
                               </button>
-                            )}
 
-                            <button
-                              onClick={() => handleOpenAssignClassesModal(st)}
-                              className="px-3 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/40 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
-                            >
-                              <FolderPlus className="w-3.5 h-3.5" />
-                              <span>{t.btnAddClass}</span>
-                            </button>
+                              <button
+                                onClick={() => handleUnlockDevice(st.id)}
+                                className="px-3 py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500 hover:text-slate-900 border border-amber-500/30 text-amber-400 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
+                              >
+                                <Unlock className="w-3.5 h-3.5" />
+                                <span>{t.btnUnlock}</span>
+                              </button>
 
-                            <button
-                              onClick={() => handleOpenStudentReport(st)}
-                              className="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-1.5 transition cursor-pointer shadow-md shadow-blue-600/30"
-                            >
-                              <BarChart3 className="w-3.5 h-3.5" />
-                              <span>{t.btnReport}</span>
-                            </button>
+                              <button
+                                onClick={() => handleOpenEditStudent(st)}
+                                title="Edit Student"
+                                className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-blue-600 text-slate-300 hover:text-white border border-slate-700 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                                <span>Edit</span>
+                              </button>
 
-                            <button
-                              onClick={() => handleCopyStudentLogin(st)}
-                              className="px-3 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
-                            >
-                              <Share2 className="w-3.5 h-3.5" />
-                              <span>{t.btnLogin}</span>
-                            </button>
-
-                            <button
-                              onClick={() => handleUnlockDevice(st.id)}
-                              className="px-3 py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500 hover:text-slate-900 border border-amber-500/30 text-amber-400 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
-                            >
-                              <Unlock className="w-3.5 h-3.5" />
-                              <span>{t.btnUnlock}</span>
-                            </button>
-
-                            <button
-                              onClick={() => handleOpenEditStudent(st)}
-                              title="Edit Student"
-                              className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-blue-600 text-slate-300 hover:text-white border border-slate-700 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
-                            >
-                              <Edit3 className="w-3.5 h-3.5" />
-                              <span>Edit</span>
-                            </button>
-
-                            <button
-                              onClick={() => handleDeleteStudent(st)}
-                              title="Delete Student"
-                              className="px-3 py-2 rounded-xl bg-red-600/15 hover:bg-red-600 text-red-400 hover:text-white border border-red-500/30 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                              <span>Delete</span>
-                            </button>
+                              <button
+                                onClick={() => handleDeleteStudent(st)}
+                                title="Delete Student"
+                                className="px-3 py-2 rounded-xl bg-red-600/15 hover:bg-red-600 text-red-400 hover:text-white border border-red-500/30 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Delete</span>
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -3611,12 +3660,31 @@ export default function TeacherMasterDashboard() {
                         const inGrace = Boolean(todayStr) && dayOfMonth <= 5;
                         const isAdvanceWindow = Boolean(todayStr) && dayOfMonth >= 25;
                         const isHalfCard = st.payment_type === 'half';
+                        const devInfo = parseStudentDeviceDisplay(st.device_id);
 
                         return (
                           <div key={st.id} className="p-4 bg-[#131c31] border border-slate-700/60 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
                             <div className="space-y-1.5">
                               <div className="flex flex-wrap items-center gap-2">
                                 <h4 className="font-bold text-sm text-white">{st.full_name}</h4>
+
+                                {devInfo.isLinked ? (
+                                  <span
+                                    title={`Device ID: ${st.device_id}`}
+                                    className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 flex items-center gap-1"
+                                  >
+                                    <Smartphone className="w-3 h-3 text-cyan-400" />
+                                    <span>{devInfo.label}</span>
+                                    {devInfo.shortId && (
+                                      <span className="font-mono text-[9px] text-cyan-200/80">(#{devInfo.shortId})</span>
+                                    )}
+                                  </span>
+                                ) : (
+                                  <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-slate-800/80 text-slate-400 border border-slate-700 flex items-center gap-1">
+                                    <Smartphone className="w-3 h-3 text-slate-500" />
+                                    <span>{t.deviceNotLinked}</span>
+                                  </span>
+                                )}
 
                                 {isHalfCard && (
                                   <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
@@ -4890,28 +4958,28 @@ export default function TeacherMasterDashboard() {
                         {t.noChartData}
                       </div>
                     ) : (
-                      <div className="flex items-end justify-between gap-2.5 h-44 pt-4 px-2 border-b border-slate-800/80">
-                        {reportAnalytics.chronologicalQuizzes.map((q) => {
-                          const total = Number(q.quizzes?.total_marks || 100);
-                          const pct = total > 0 ? Math.min(100, Math.round((Number(q.score || 0) / total) * 100)) : 0;
+                      <div className="flex items-end justify-between gap-2 pt-4 pb-1 px-2 h-40 border-b border-slate-800/80">
+                        {reportAnalytics.chronologicalQuizzes.map((item) => {
+                          const total = Number(item.quizzes?.total_marks || 100);
+                          const pct = total > 0 ? Math.min(100, Math.round((Number(item.score || 0) / total) * 100)) : 0;
                           const barColor =
                             pct >= 75
-                              ? 'from-emerald-600 to-emerald-400'
+                              ? 'bg-emerald-500 shadow-emerald-500/30'
                               : pct >= 50
-                              ? 'from-purple-600 to-indigo-400'
-                              : 'from-amber-600 to-amber-400';
+                              ? 'bg-purple-500 shadow-purple-500/30'
+                              : 'bg-amber-500 shadow-amber-500/30';
 
                           return (
-                            <div key={q.id} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end pb-2">
-                              <span className="text-[10px] font-mono font-bold text-slate-200">{pct}%</span>
-                              <div className="w-full max-w-[34px] h-28 bg-[#0c1322] rounded-lg border border-slate-800 flex items-end overflow-hidden p-0.5">
+                            <div key={item.id} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
+                              <span className="text-[10px] font-mono font-bold text-slate-300">{pct}%</span>
+                              <div className="w-full max-w-[34px] h-24 bg-[#131c31] rounded-lg flex items-end overflow-hidden p-0.5">
                                 <div
-                                  style={{ height: `${Math.max(8, pct)}%` }}
-                                  className={`w-full rounded-md bg-gradient-to-t ${barColor} transition-all duration-500`}
+                                  style={{ height: `${Math.max(6, pct)}%` }}
+                                  className={`w-full rounded-md transition-all duration-500 shadow-md ${barColor}`}
                                 />
                               </div>
-                              <span className="text-[9px] text-slate-400 text-center line-clamp-1 w-full" title={q.quizzes?.title}>
-                                {q.quizzes?.title || 'Exam'}
+                              <span className="text-[9px] text-slate-400 truncate max-w-[52px] text-center" title={item.quizzes?.title}>
+                                {item.quizzes?.title || 'Exam'}
                               </span>
                             </div>
                           );
@@ -4919,70 +4987,68 @@ export default function TeacherMasterDashboard() {
                       </div>
                     )}
 
-                    <div className="flex flex-wrap items-center justify-center gap-4 text-[10px] text-slate-400">
-                      <span className="flex items-center gap-1">
-                        <span className="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span> {t.distinctionLabel}
+                    <div className="flex items-center justify-between text-[10px] text-slate-500">
+                      <span className="flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-emerald-500"></span> {t.distinctionLabel}
                       </span>
-                      <span className="flex items-center gap-1">
-                        <span className="w-2 h-2 rounded-full bg-purple-400 inline-block"></span> {t.meritLabel}
+                      <span className="flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-purple-500"></span> {t.meritLabel}
                       </span>
-                      <span className="flex items-center gap-1">
-                        <span className="w-2 h-2 rounded-full bg-amber-400 inline-block"></span> {t.needsFocusLabel}
+                      <span className="flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-amber-500"></span> {t.needsFocusLabel}
                       </span>
                     </div>
                   </div>
                 </div>
 
-                <div className="space-y-3">
-                  <h4 className="text-xs font-bold text-white flex items-center gap-2">
-                    <Award className="w-4 h-4 text-amber-400" /> {t.examMarksRemarksTitle}
+                {/* Exam Marks & Teacher Remark Review */}
+                <div className="bg-[#070b14] border border-slate-800/80 p-5 rounded-2xl space-y-3">
+                  <h4 className="text-xs font-bold text-amber-400 flex items-center gap-2">
+                    <Award className="w-4 h-4" /> {t.examMarksRemarksTitle}
                   </h4>
 
                   {studentQuizResults.length === 0 ? (
-                    <div className="p-6 rounded-2xl bg-[#070b14] border border-slate-800 text-center text-slate-500 text-xs">
-                      {t.noExamsAttempted}
-                    </div>
+                    <p className="text-xs text-slate-500 py-3">{t.noExamsAttempted}</p>
                   ) : (
                     <div className="space-y-3">
                       {studentQuizResults.map((res) => {
                         const isExpanded = expandedSubmissionId === res.id;
                         const qList = submissionQuestionsMap[res.quiz_id] || [];
-                        const ansObj = res.answers || {};
+                        const studentAnswers = res.answers || {};
+                        const totalMarks = Number(res.quizzes?.total_marks || 100);
+                        const pct = totalMarks > 0 ? Math.round((Number(res.score || 0) / totalMarks) * 100) : 0;
 
                         return (
-                          <div key={res.id} className="bg-[#070b14] border border-slate-800/90 rounded-2xl overflow-hidden">
-                            <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div key={res.id} className="bg-[#0c1322] border border-slate-800 rounded-2xl overflow-hidden">
+                            <div className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                               <div className="space-y-1">
                                 <div className="flex items-center gap-2">
-                                  <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-purple-500/10 text-purple-400 border border-purple-500/20">
-                                    {res.quizzes?.assessment_type || 'Quiz'}
+                                  <p className="text-xs font-bold text-white">{res.quizzes?.title || 'Online Exam'}</p>
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300">
+                                    {pct}%
                                   </span>
-                                  <h5 className="font-bold text-xs text-white">{res.quizzes?.title || 'Online Exam'}</h5>
                                 </div>
-                                <p className="text-[11px] text-slate-400">
-                                  {t.dateLabel}: {new Date(res.submitted_at).toLocaleDateString()} • {t.tabSwitches}:{' '}
-                                  <strong className={res.tab_switches > 0 ? 'text-red-400' : 'text-slate-300'}>
-                                    {res.tab_switches || 0}
-                                  </strong>
-                                </p>
-                                {res.teacher_feedback && (
-                                  <p className="text-[11px] text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-lg inline-block mt-1">
-                                    💬 {t.remarkLabel}: {res.teacher_feedback}
-                                  </p>
-                                )}
+                                <div className="flex flex-wrap items-center gap-3 text-[10px] text-slate-400">
+                                  <span>{t.dateLabel}: {new Date(res.submitted_at).toLocaleDateString()}</span>
+                                  {res.tab_switches > 0 && (
+                                    <span className="text-red-400 font-bold">⚠️ {t.tabSwitches}: {res.tab_switches}</span>
+                                  )}
+                                  {res.teacher_feedback && (
+                                    <span className="text-emerald-400 font-semibold">💬 {t.remarkLabel}: &ldquo;{res.teacher_feedback}&rdquo;</span>
+                                  )}
+                                </div>
                               </div>
 
-                              <div className="flex items-center gap-3">
-                                <span className="font-mono font-bold text-xs bg-[#131c31] px-3 py-1.5 rounded-xl border border-slate-700 text-emerald-400">
-                                  {t.scoreLabel}: {res.score} / {res.quizzes?.total_marks || 100}
+                              <div className="flex items-center gap-2.5 self-end sm:self-center">
+                                <span className="text-xs font-mono font-bold text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-lg border border-emerald-500/20">
+                                  {t.scoreLabel}: {res.score} / {totalMarks}
                                 </span>
 
                                 <button
                                   type="button"
                                   onClick={() => handleToggleSubmissionDetails(res)}
-                                  className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-purple-600 text-slate-200 hover:text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                                  className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-purple-600 text-slate-300 hover:text-white text-[11px] font-bold flex items-center gap-1 transition cursor-pointer"
                                 >
-                                  <Edit3 className="w-3.5 h-3.5" />
                                   <span>{isExpanded ? t.hideAnswersBtn : t.reviewRemarkBtn}</span>
                                   {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                                 </button>
@@ -4990,66 +5056,54 @@ export default function TeacherMasterDashboard() {
                             </div>
 
                             {isExpanded && (
-                              <div className="border-t border-slate-800 p-4 bg-[#0c1322]/70 space-y-4">
+                              <div className="p-4 border-t border-slate-800/80 bg-[#070b14]/70 space-y-4">
                                 <div className="space-y-2.5">
-                                  <span className="text-[11px] font-bold text-slate-400 block">{t.answersBreakdown}:</span>
+                                  <span className="text-[11px] font-bold text-slate-300 block">{t.answersBreakdown}:</span>
                                   {qList.length === 0 ? (
-                                    <p className="text-xs text-slate-500">{t.loadingQuestions}</p>
+                                    <p className="text-[11px] text-slate-500">{t.loadingQuestions}</p>
                                   ) : (
-                                    qList.map((qItem: any, idx: number) => {
-                                      const studentAns = ansObj[qItem.id];
+                                    qList.map((qItem: any, qIdx: number) => {
+                                      const rawAns = studentAnswers[qItem.id];
                                       const isFree = qItem.question_type === 'free_answer';
 
-                                      return (
-                                        <div key={qItem.id} className="p-3 rounded-xl bg-[#070b14] border border-slate-800 space-y-1.5 text-xs">
-                                          <div className="flex items-start justify-between gap-2">
-                                            <p className="font-bold text-slate-200">
-                                              Q{idx + 1}. {qItem.question_text}
+                                      if (isFree) {
+                                        return (
+                                          <div key={qItem.id} className="p-3 rounded-xl bg-[#0c1322] border border-slate-800 space-y-1.5 text-xs">
+                                            <div className="flex justify-between gap-2">
+                                              <p className="font-bold text-slate-200">{qIdx + 1}. {qItem.question_text}</p>
+                                              <span className="text-[10px] font-mono text-amber-400 flex-shrink-0">{qItem.marks} {t.marksShort}</span>
+                                            </div>
+                                            <p className="text-[11px] text-blue-300 bg-blue-500/10 p-2 rounded-lg border border-blue-500/20">
+                                              <strong>{t.studentAnswerLabel}:</strong> {rawAns ? String(rawAns) : t.noAnswerSubmitted}
                                             </p>
-                                            <span className="text-[10px] font-mono text-slate-400 flex-shrink-0">
-                                              ({qItem.marks || 10} {t.marksShort})
+                                            {qItem.sample_answer && (
+                                              <p className="text-[11px] text-emerald-400">
+                                                <strong>{t.expectedAnswerLabel}:</strong> {qItem.sample_answer}
+                                              </p>
+                                            )}
+                                          </div>
+                                        );
+                                      }
+
+                                      const chosenIdx = rawAns !== undefined && rawAns !== null && rawAns !== '' ? Number(rawAns) : -1;
+                                      const isCorrect = chosenIdx === qItem.correct_option;
+                                      const opts: string[] = Array.isArray(qItem.options) ? qItem.options : [];
+
+                                      return (
+                                        <div key={qItem.id} className="p-3 rounded-xl bg-[#0c1322] border border-slate-800 space-y-1 text-xs">
+                                          <div className="flex justify-between gap-2">
+                                            <p className="font-bold text-slate-200">{qIdx + 1}. {qItem.question_text}</p>
+                                            <span className={`text-[10px] font-mono font-bold flex-shrink-0 ${isCorrect ? 'text-emerald-400' : 'text-red-400'}`}>
+                                              {isCorrect ? `+${qItem.marks} ${t.marksShort}` : `0 / ${qItem.marks}`}
                                             </span>
                                           </div>
-
-                                          {isFree ? (
-                                            <div className="space-y-1 pt-1">
-                                              <p className="text-[11px] text-amber-300">
-                                                <strong>{t.studentAnswerLabel}:</strong>{' '}
-                                                {studentAns && String(studentAns).trim() !== '' ? (
-                                                  <span className="text-white">{String(studentAns)}</span>
-                                                ) : (
-                                                  <span className="text-red-400 italic">{t.noAnswerSubmitted}</span>
-                                                )}
-                                              </p>
-                                              {qItem.sample_answer && (
-                                                <p className="text-[11px] text-emerald-400">
-                                                  <strong>{t.expectedAnswerLabel}:</strong> {qItem.sample_answer}
-                                                </p>
-                                              )}
-                                            </div>
-                                          ) : (
-                                            <div className="space-y-1 pt-1">
-                                              <p className="text-[11px]">
-                                                <span className="text-slate-400">{t.studentSelectedLabel}: </span>
-                                                {typeof studentAns === 'number' && qItem.options?.[studentAns] ? (
-                                                  <span
-                                                    className={
-                                                      studentAns === qItem.correct_option
-                                                        ? 'text-emerald-400 font-bold'
-                                                        : 'text-red-400 font-bold'
-                                                    }
-                                                  >
-                                                    {qItem.options[studentAns]}
-                                                  </span>
-                                                ) : (
-                                                  <span className="text-red-400 italic">{t.timedOutUnanswered}</span>
-                                                )}
-                                              </p>
-                                              <p className="text-[11px] text-emerald-400">
-                                                <strong>{t.correctAnswerLabel}:</strong>{' '}
-                                                {qItem.options?.[qItem.correct_option] || `Option ${qItem.correct_option + 1}`}
-                                              </p>
-                                            </div>
+                                          <p className={`text-[11px] ${isCorrect ? 'text-emerald-400' : 'text-red-400'}`}>
+                                            {t.studentSelectedLabel}: {chosenIdx >= 0 ? opts[chosenIdx] : t.timedOutUnanswered}
+                                          </p>
+                                          {!isCorrect && (
+                                            <p className="text-[11px] text-emerald-400">
+                                              {t.correctAnswerLabel}: {opts[qItem.correct_option]}
+                                            </p>
                                           )}
                                         </div>
                                       );
@@ -5057,39 +5111,29 @@ export default function TeacherMasterDashboard() {
                                   )}
                                 </div>
 
-                                <div className="p-4 rounded-2xl bg-[#131c31] border border-purple-500/30 space-y-3">
-                                  <h6 className="text-xs font-bold text-purple-300 flex items-center gap-1.5">
-                                    <MessageSquare className="w-3.5 h-3.5" /> {t.teacherRemarkReviewTitle} {res.quizzes?.title}
-                                  </h6>
+                                <div className="p-3.5 rounded-xl bg-[#131c31] border border-purple-500/30 space-y-3">
+                                  <div className="flex items-center gap-1.5 text-xs font-bold text-purple-300">
+                                    <MessageSquare className="w-4 h-4" />
+                                    <span>{t.teacherRemarkReviewTitle} {selectedStudentForReport.full_name}</span>
+                                  </div>
 
                                   <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                                     <div>
-                                      <label className="text-[10px] text-slate-400 font-semibold block mb-1">
-                                        {t.finalMarksLabel} (Max {res.quizzes?.total_marks || 100})
-                                      </label>
+                                      <label className="text-[10px] text-slate-400 block mb-1">{t.finalMarksLabel}</label>
                                       <input
                                         type="number"
-                                        min="0"
-                                        max={res.quizzes?.total_marks || 1000}
                                         value={scoreInputs[res.id] ?? res.score}
-                                        onChange={(e) =>
-                                          setScoreInputs((prev) => ({ ...prev, [res.id]: e.target.value }))
-                                        }
+                                        onChange={(e) => setScoreInputs((prev) => ({ ...prev, [res.id]: e.target.value }))}
                                         className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono"
                                       />
                                     </div>
-
                                     <div className="sm:col-span-3">
-                                      <label className="text-[10px] text-slate-400 font-semibold block mb-1">
-                                        {t.teacherRemarkInputLabel}
-                                      </label>
+                                      <label className="text-[10px] text-slate-400 block mb-1">{t.teacherRemarkInputLabel}</label>
                                       <input
                                         type="text"
                                         placeholder={t.teacherRemarkPlaceholder}
                                         value={remarkInputs[res.id] ?? ''}
-                                        onChange={(e) =>
-                                          setRemarkInputs((prev) => ({ ...prev, [res.id]: e.target.value }))
-                                        }
+                                        onChange={(e) => setRemarkInputs((prev) => ({ ...prev, [res.id]: e.target.value }))}
                                         className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
                                       />
                                     </div>
@@ -5100,14 +5144,9 @@ export default function TeacherMasterDashboard() {
                                       type="button"
                                       disabled={savingFeedbackId === res.id}
                                       onClick={() => handleSaveSubmissionFeedback(res.id)}
-                                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                                      className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs transition cursor-pointer disabled:opacity-50"
                                     >
-                                      {savingFeedbackId === res.id ? (
-                                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                      ) : (
-                                        <CheckCircle2 className="w-3.5 h-3.5" />
-                                      )}
-                                      <span>{t.saveRemarkMarksBtn}</span>
+                                      {savingFeedbackId === res.id ? t.saving : t.saveRemarkMarksBtn}
                                     </button>
                                   </div>
                                 </div>
@@ -5120,29 +5159,28 @@ export default function TeacherMasterDashboard() {
                   )}
                 </div>
 
-                <div className="space-y-2.5">
-                  <h4 className="text-xs font-bold text-white flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-blue-400" /> {t.zoomAttendanceHistory}
+                {/* Zoom Class Attendance History */}
+                <div className="bg-[#070b14] border border-slate-800/80 p-5 rounded-2xl space-y-3">
+                  <h4 className="text-xs font-bold text-blue-400 flex items-center gap-2">
+                    <Calendar className="w-4 h-4" /> {t.zoomAttendanceHistory}
                   </h4>
 
                   {studentAttendanceLogs.length === 0 ? (
-                    <div className="p-6 rounded-2xl bg-[#070b14] border border-slate-800 text-center text-slate-500 text-xs">
-                      {t.noAttendanceRecords}
-                    </div>
+                    <p className="text-xs text-slate-500 py-3">{t.noAttendanceRecords}</p>
                   ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    <div className="space-y-2">
                       {studentAttendanceLogs.map((att) => (
-                        <div key={att.id} className="p-3 bg-[#070b14] border border-slate-800/80 rounded-xl flex items-center justify-between text-xs">
+                        <div key={att.id} className="p-3 bg-[#0c1322] border border-slate-800 rounded-xl flex items-center justify-between text-xs">
                           <div>
-                            <span className="font-semibold text-slate-200 block">{att.courses?.title || 'Live Zoom Class'}</span>
+                            <p className="font-bold text-white">{att.courses?.title || 'Live Class'}</p>
                             <span className="text-[10px] text-slate-500">
-                              {new Date(att.marked_at).toLocaleDateString()} • {att.verified_minutes || att.duration_minutes || 0} {t.pdfMinsUnit}
+                              {new Date(att.marked_at).toLocaleString()} {att.verified_minutes ? `• ${att.verified_minutes} ${t.pdfMinsUnit}` : ''}
                             </span>
                           </div>
-                          <span className={`px-2 py-0.5 rounded-md font-bold text-[10px] ${
+                          <span className={`text-[10px] font-bold px-2.5 py-1 rounded-md border ${
                             att.status === 'Present'
-                              ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                              : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+                              ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                              : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
                           }`}>
                             {att.status}
                           </span>
@@ -5154,139 +5192,15 @@ export default function TeacherMasterDashboard() {
 
               </div>
             )}
-
           </div>
         </div>
       )}
 
-      {/* CREATE COURSE MODAL */}
-      {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <form onSubmit={handleCreateCourse} className="bg-[#0c1322] border border-slate-800 rounded-3xl w-full max-w-md p-6 space-y-4 shadow-2xl">
-            <h3 className="text-base font-bold text-white">{t.createNewClass}</h3>
-            
-            <input
-              type="text" placeholder={t.classNamePlaceholder} value={newTitle}
-              onChange={(e) => setNewTitle(e.target.value)} className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
-            />
-            <input
-              type="text" placeholder={t.gradePlaceholder} value={newGrade}
-              onChange={(e) => setNewGrade(e.target.value)} className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
-            />
-            <select
-              value={newType} onChange={(e) => setNewType(e.target.value)}
-              className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
-            >
-              <option value="Theory">Theory</option>
-              <option value="Revision">Revision</option>
-              <option value="Paper Class">Paper Class</option>
-            </select>
-            <input
-              type="number" placeholder={t.monthlyFeePlaceholder} value={newFee}
-              onChange={(e) => setNewFee(e.target.value)} className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
-            />
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setShowCreateModal(false)} className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer">{t.cancel}</button>
-              <button type="submit" disabled={isSubmittingCourse} className="px-5 py-2 rounded-xl bg-purple-600 text-white text-xs font-bold cursor-pointer">{t.createClassBtn}</button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* EDIT COURSE MODAL */}
-      {editingCourse && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <form onSubmit={handleUpdateCourse} className="bg-[#0c1322] border border-slate-800 rounded-3xl w-full max-w-md p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <Edit3 className="w-4 h-4 text-blue-400" />
-                <span>{t.editClassTitle}</span>
-              </h3>
-              <button
-                type="button"
-                onClick={() => setEditingCourse(null)}
-                className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-3">
-              <div>
-                <label className="text-[11px] font-semibold text-slate-300 block mb-1">{t.classNamePlaceholder}</label>
-                <input
-                  type="text"
-                  value={editTitle}
-                  onChange={(e) => setEditTitle(e.target.value)}
-                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="text-[11px] font-semibold text-slate-300 block mb-1">{t.gradePlaceholder}</label>
-                <input
-                  type="text"
-                  value={editGrade}
-                  onChange={(e) => setEditGrade(e.target.value)}
-                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="text-[11px] font-semibold text-slate-300 block mb-1">{t.classTypeLabel}</label>
-                <select
-                  value={editType}
-                  onChange={(e) => setEditType(e.target.value)}
-                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
-                >
-                  <option value="Theory">Theory</option>
-                  <option value="Revision">Revision</option>
-                  <option value="Paper Class">Paper Class</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="text-[11px] font-semibold text-emerald-400 block mb-1">{t.monthlyFeePlaceholder}</label>
-                <input
-                  type="number"
-                  min="0"
-                  value={editFee}
-                  onChange={(e) => setEditFee(e.target.value)}
-                  className="w-full bg-[#070b14] border border-emerald-500/40 rounded-xl px-4 py-2.5 text-xs text-white font-mono"
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setEditingCourse(null)}
-                className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer"
-              >
-                {t.cancel}
-              </button>
-              <button
-                type="submit"
-                disabled={isUpdatingCourse}
-                className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
-              >
-                {isUpdatingCourse && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>{t.saveClassChangesBtn}</span>
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* EDIT STUDENT MODAL */}
+      {/* ================= MODAL: EDIT STUDENT DETAILS ================= */}
       {editingStudent && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <form onSubmit={handleUpdateStudent} className="bg-[#0c1322] border border-slate-800 rounded-3xl w-full max-w-md p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+          <form onSubmit={handleUpdateStudent} className="bg-[#0c1322] border border-slate-800 rounded-3xl p-7 max-w-md w-full space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-white flex items-center gap-2">
                 <Edit3 className="w-4 h-4 text-blue-400" />
                 <span>{lang === 'ta' ? 'மாணவர் விவரங்களைத் திருத்து' : 'Edit Student Details'}</span>
@@ -5294,48 +5208,48 @@ export default function TeacherMasterDashboard() {
               <button
                 type="button"
                 onClick={() => setEditingStudent(null)}
-                className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition cursor-pointer"
+                className="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="space-y-3">
+            <div>
+              <label className="text-[11px] font-semibold text-slate-400 block mb-1">{t.fullName}</label>
+              <input
+                type="text"
+                value={editStudentName}
+                onChange={(e) => setEditStudentName(e.target.value)}
+                className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="text-[11px] font-semibold text-slate-400 block mb-1">Index Number (Username)</label>
+              <input
+                type="text"
+                value={editStudentIndex}
+                onChange={(e) => setEditStudentIndex(e.target.value)}
+                className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white font-mono"
+                required
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-[11px] font-semibold text-slate-300 block mb-1">{t.fullName}</label>
+                <label className="text-[11px] font-semibold text-slate-400 block mb-1">{t.whatsappNumber}</label>
                 <input
                   type="text"
-                  value={editStudentName}
-                  onChange={(e) => setEditStudentName(e.target.value)}
+                  value={editStudentPhone}
+                  onChange={(e) => setEditStudentPhone(e.target.value)}
                   className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
                   required
                 />
               </div>
 
               <div>
-                <label className="text-[11px] font-semibold text-purple-300 block mb-1">{t.userLabel} (Index Number)</label>
-                <input
-                  type="text"
-                  value={editStudentIndex}
-                  onChange={(e) => setEditStudentIndex(e.target.value)}
-                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white font-mono"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="text-[11px] font-semibold text-slate-300 block mb-1">{t.whatsappNumber}</label>
-                <input
-                  type="text"
-                  value={editStudentPhone}
-                  onChange={(e) => setEditStudentPhone(e.target.value)}
-                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white font-mono"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="text-[11px] font-semibold text-emerald-400 block mb-1">{t.password}</label>
+                <label className="text-[11px] font-semibold text-slate-400 block mb-1">{t.password}</label>
                 <input
                   type="text"
                   value={editStudentPassword}
@@ -5357,10 +5271,128 @@ export default function TeacherMasterDashboard() {
               <button
                 type="submit"
                 disabled={isUpdatingStudent}
-                className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
               >
-                {isUpdatingStudent && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>{t.saveClassChangesBtn}</span>
+                {isUpdatingStudent ? t.saving : t.saveClassChangesBtn}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ================= MODAL: CREATE NEW CLASS ================= */}
+      {showCreateModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <form onSubmit={handleCreateCourse} className="bg-[#0c1322] border border-slate-800 rounded-3xl p-7 max-w-md w-full space-y-4 shadow-2xl">
+            <h3 className="text-base font-bold text-white">{t.createNewClass}</h3>
+            <input
+              type="text" placeholder={t.classNamePlaceholder} value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)} className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-3 text-xs text-white" required
+            />
+            <input
+              type="text" placeholder={t.gradePlaceholder} value={newGrade}
+              onChange={(e) => setNewGrade(e.target.value)} className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-3 text-xs text-white" required
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <select value={newType} onChange={(e) => setNewType(e.target.value)} className="bg-[#070b14] border border-slate-700 rounded-xl px-3 py-3 text-xs text-white">
+                <option value="Theory">Theory</option>
+                <option value="Revision">Revision</option>
+                <option value="Paper Class">Paper Class</option>
+              </select>
+              <input
+                type="number" placeholder={t.monthlyFeePlaceholder} value={newFee}
+                onChange={(e) => setNewFee(e.target.value)} className="bg-[#070b14] border border-slate-700 rounded-xl px-4 py-3 text-xs text-white" required
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setShowCreateModal(false)} className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer">{t.cancel}</button>
+              <button type="submit" disabled={isSubmittingCourse} className="px-5 py-2 rounded-xl bg-purple-600 text-white text-xs font-bold cursor-pointer">
+                {isSubmittingCourse ? t.saving : t.createClassBtn}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ================= MODAL: EDIT CLASS DETAILS & MONTHLY FEE ================= */}
+      {editingCourse && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <form onSubmit={handleUpdateCourse} className="bg-[#0c1322] border border-slate-800 rounded-3xl p-7 max-w-md w-full space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-white flex items-center gap-2">
+                <Edit3 className="w-4 h-4 text-blue-400" />
+                <span>{t.editClassTitle}</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditingCourse(null)}
+                className="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div>
+              <label className="text-[11px] font-semibold text-slate-400 block mb-1">{t.classNamePlaceholder}</label>
+              <input
+                type="text"
+                value={editTitle}
+                onChange={(e) => setEditTitle(e.target.value)}
+                className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="text-[11px] font-semibold text-slate-400 block mb-1">{t.gradePlaceholder}</label>
+              <input
+                type="text"
+                value={editGrade}
+                onChange={(e) => setEditGrade(e.target.value)}
+                className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
+                required
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-[11px] font-semibold text-slate-400 block mb-1">{t.classTypeLabel}</label>
+                <select
+                  value={editType}
+                  onChange={(e) => setEditType(e.target.value)}
+                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white"
+                >
+                  <option value="Theory">Theory</option>
+                  <option value="Revision">Revision</option>
+                  <option value="Paper Class">Paper Class</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-emerald-400 block mb-1">{t.monthlyFeePlaceholder}</label>
+                <input
+                  type="number"
+                  value={editFee}
+                  onChange={(e) => setEditFee(e.target.value)}
+                  className="w-full bg-[#070b14] border border-emerald-500/40 rounded-xl px-4 py-2.5 text-xs text-white font-mono"
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingCourse(null)}
+                className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer"
+              >
+                {t.cancel}
+              </button>
+              <button
+                type="submit"
+                disabled={isUpdatingCourse}
+                className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                {isUpdatingCourse ? t.saving : t.saveClassChangesBtn}
               </button>
             </div>
           </form>

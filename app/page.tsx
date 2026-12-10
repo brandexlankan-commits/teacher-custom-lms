@@ -78,34 +78,56 @@ const HOME_UI_TEXT = {
   }
 } as const;
 
-// Deterministic Hardware + Browser Fingerprint Generator (Matches /student portal)
-function generateHardwareFingerprint(): string {
-  if (typeof window === 'undefined') return 'DEV-SSR';
+// Helper: Read/Write persistent cookie so device ID survives storage quirks
+function getDeviceCookie(name: string): string | null {
+  if (typeof document === 'undefined') return null;
+  const match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'));
+  return match ? decodeURIComponent(match[2]) : null;
+}
 
+function setDeviceCookie(name: string, value: string): void {
+  if (typeof document === 'undefined') return;
+  const maxAge = 60 * 60 * 24 * 365 * 5; // 5 years
+  document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=${maxAge}; SameSite=Lax`;
+}
+
+// Helper: Human-readable device label for Teacher Dashboard
+function detectDeviceLabel(): string {
+  if (typeof navigator === 'undefined') return 'Unknown Device';
+  const ua = navigator.userAgent || '';
+
+  let os = 'Desktop';
+  if (/iPad/i.test(ua)) os = 'iPad';
+  else if (/iPhone/i.test(ua)) os = 'iPhone';
+  else if (/Android/i.test(ua)) os = 'Android';
+  else if (/Windows/i.test(ua)) os = 'Windows PC';
+  else if (/Macintosh|Mac OS X/i.test(ua)) os = 'Mac';
+  else if (/Linux/i.test(ua)) os = 'Linux';
+
+  let browser = 'Browser';
+  if (/Edg\//i.test(ua)) browser = 'Edge';
+  else if (/OPR\//i.test(ua) || /Opera/i.test(ua)) browser = 'Opera';
+  else if (/CriOS|Chrome/i.test(ua)) browser = 'Chrome';
+  else if (/FxiOS|Firefox/i.test(ua)) browser = 'Firefox';
+  else if (/Safari/i.test(ua)) browser = 'Safari';
+
+  return `${os} (${browser})`;
+}
+
+// Stable Hardware Signature (Immune to browser version updates & zoom changes)
+function computeStableHardwareSignature(): string {
+  if (typeof window === 'undefined') return 'HW-SSR';
   try {
+    const shortDim = Math.min(window.screen.width || 0, window.screen.height || 0);
+    const longDim = Math.max(window.screen.width || 0, window.screen.height || 0);
     const components: string[] = [
-      navigator.userAgent || '',
-      navigator.language || '',
-      `${window.screen.width}x${window.screen.height}x${window.screen.colorDepth}`,
+      `${shortDim}x${longDim}`,
+      String(window.screen.colorDepth || 24),
       Intl.DateTimeFormat().resolvedOptions().timeZone || '',
       String(navigator.hardwareConcurrency || 0),
-      String((navigator as any).deviceMemory || 0),
+      String(navigator.maxTouchPoints || 0),
       navigator.platform || ''
     ];
-
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      canvas.width = 240;
-      canvas.height = 40;
-      ctx.textBaseline = 'top';
-      ctx.font = '14px Arial';
-      ctx.fillStyle = '#6b21a8';
-      ctx.fillRect(10, 5, 80, 20);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText('SmartTuitionLMS-Sec', 14, 8);
-      components.push(canvas.toDataURL());
-    }
 
     const raw = components.join('||');
     let hash1 = 5381;
@@ -116,21 +138,73 @@ function generateHardwareFingerprint(): string {
       hash2 = (hash2 * 33) ^ char;
     }
 
-    const fingerprint =
-      'DEV-' +
+    return (
+      'HW-' +
       (hash1 >>> 0).toString(16).toUpperCase().padStart(8, '0') +
       '-' +
-      (hash2 >>> 0).toString(16).toUpperCase().padStart(8, '0');
-
-    localStorage.setItem('lms_device_token', fingerprint);
-    return fingerprint;
+      (hash2 >>> 0).toString(16).toUpperCase().padStart(8, '0')
+    );
   } catch {
-    let fallback = localStorage.getItem('lms_device_token');
-    if (!fallback) {
-      fallback = 'DEV-' + Math.random().toString(36).substring(2, 10).toUpperCase();
-      localStorage.setItem('lms_device_token', fallback);
+    return 'HW-FALLBACK';
+  }
+}
+
+// Primary Persistent Device ID Generator (Never changes on same browser/device)
+function getOrCreateDeviceIdentity(): {
+  deviceFingerprint: string;
+  hardwareSignature: string;
+  deviceLabel: string;
+} {
+  if (typeof window === 'undefined') {
+    return {
+      deviceFingerprint: 'DEV-SSR',
+      hardwareSignature: 'HW-SSR',
+      deviceLabel: 'Unknown Device'
+    };
+  }
+
+  const hardwareSignature = computeStableHardwareSignature();
+  const deviceLabel = detectDeviceLabel();
+
+  try {
+    // 1. Check existing persistent token from localStorage OR Cookie first!
+    let existingToken =
+      localStorage.getItem('lms_device_token') ||
+      getDeviceCookie('lms_device_token');
+
+    if (existingToken && existingToken.startsWith('DEV-')) {
+      // Sync back to both storages so neither gets lost
+      localStorage.setItem('lms_device_token', existingToken);
+      setDeviceCookie('lms_device_token', existingToken);
+      return {
+        deviceFingerprint: existingToken,
+        hardwareSignature,
+        deviceLabel
+      };
     }
-    return fallback;
+
+    // 2. First time on this browser: generate unique persistent token bound to hardware
+    const randomPart =
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID().replace(/-/g, '').substring(0, 10).toUpperCase()
+        : Math.random().toString(36).substring(2, 12).toUpperCase();
+
+    const newToken = `DEV-${hardwareSignature.replace('HW-', '')}-${randomPart}`;
+    localStorage.setItem('lms_device_token', newToken);
+    setDeviceCookie('lms_device_token', newToken);
+
+    return {
+      deviceFingerprint: newToken,
+      hardwareSignature,
+      deviceLabel
+    };
+  } catch {
+    const fallback = `DEV-${hardwareSignature.replace('HW-', '')}`;
+    return {
+      deviceFingerprint: fallback,
+      hardwareSignature,
+      deviceLabel
+    };
   }
 }
 
@@ -155,6 +229,9 @@ export default function HomePage() {
 
   useEffect(() => {
     setCurrentYear(String(new Date().getFullYear()));
+    // Pre-initialize persistent device token on page load
+    getOrCreateDeviceIdentity();
+
     const savedLang =
       localStorage.getItem('lms_portal_lang') ||
       localStorage.getItem('lms_student_lang');
@@ -195,19 +272,28 @@ export default function HomePage() {
     setIsSubmitting(true);
 
     try {
-      const deviceFingerprint = generateHardwareFingerprint();
+      const { deviceFingerprint, hardwareSignature, deviceLabel } =
+        getOrCreateDeviceIdentity();
+
       const res = await fetch('/api/student-auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           identifier: cleanId,
           password: cleanPass,
-          deviceFingerprint
+          deviceFingerprint,
+          hardwareSignature,
+          deviceLabel
         })
       });
       const data = await res.json();
 
       if (res.ok && data?.student) {
+        // Keep device token synced if server confirmed an existing token for this device
+        if (data.student.device_id && String(data.student.device_id).startsWith('DEV-')) {
+          localStorage.setItem('lms_device_token', data.student.device_id);
+          setDeviceCookie('lms_device_token', data.student.device_id);
+        }
         localStorage.setItem('lms_student_session', JSON.stringify(data.student));
         router.push('/student');
         return;
