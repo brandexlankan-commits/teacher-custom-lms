@@ -681,7 +681,18 @@ export default function StudentPortal() {
 
   const isUnlocked = isFreeCard || hasValidExtension || isWithinGracePeriod || isCurrentMonthApproved;
 
-  const handleLogout = useCallback(() => {
+  const handleLogout = useCallback(async (clearRemoteSession: boolean = true) => {
+    try {
+      if (clearRemoteSession) {
+        const saved = localStorage.getItem('lms_student_session');
+        const targetId = studentInfo?.id || (saved ? JSON.parse(saved)?.id : null);
+        if (targetId) {
+          await supabase.from('students').update({ device_id: null }).eq('id', targetId);
+        }
+      }
+    } catch {
+      // Ignore network error during logout cleanup
+    }
     localStorage.removeItem('lms_student_session');
     localStorage.removeItem('lms_selected_course_id');
     setStudentInfo(null);
@@ -690,7 +701,7 @@ export default function StudentPortal() {
     setEnrollmentInfo(null);
     setActiveQuiz(null);
     setActiveVideoId(null);
-  }, []);
+  }, [studentInfo?.id]);
 
   // Load course-specific materials, Zoom links, quizzes, recordings, slips & attendance
   const loadCourseResources = useCallback(async (studentId: string, enrollmentRecord: Enrollment) => {
@@ -775,36 +786,21 @@ export default function StudentPortal() {
     setLoading(true);
     const { data: stu } = await supabase.from('students').select('*').eq('id', studentId).maybeSingle();
     if (!stu) {
-      handleLogout();
+      await handleLogout(false);
       setLoading(false);
       return;
     }
 
-    const { deviceFingerprint, hardwareSignature, deviceLabel } = getOrCreateDeviceIdentity();
-    const compositeDeviceId = `${deviceFingerprint}|${hardwareSignature}|${deviceLabel}`;
+    const { deviceFingerprint } = getOrCreateDeviceIdentity();
+    const stored = parseStoredDeviceRecord(stu.device_id);
+    const isTokenMatch = Boolean(stu.device_id) && stored.token !== '' && stored.token === deviceFingerprint;
 
-    if (!stu.device_id) {
-      await supabase.from('students').update({ device_id: compositeDeviceId }).eq('id', stu.id);
-    } else {
-      const stored = parseStoredDeviceRecord(stu.device_id);
-      if (stored.isLegacy) {
-        await supabase.from('students').update({ device_id: compositeDeviceId }).eq('id', stu.id);
-      } else {
-        const isTokenMatch = stored.token !== '' && stored.token === deviceFingerprint;
-        const isHardwareMatch =
-          stored.hwSig !== '' &&
-          hardwareSignature !== '' &&
-          stored.hwSig !== 'HW-FALLBACK' &&
-          stored.hwSig === hardwareSignature;
-
-        if (!isTokenMatch && !isHardwareMatch) {
-          handleLogout();
-          const savedLang = (localStorage.getItem('lms_student_lang') as Lang) || 'en';
-          setLoginError(STUDENT_UI_TEXT[savedLang].deviceLockedError);
-          setLoading(false);
-          return;
-        }
-      }
+    if (!isTokenMatch) {
+      await handleLogout(false);
+      const savedLang = (localStorage.getItem('lms_student_lang') as Lang) || 'en';
+      setLoginError(STUDENT_UI_TEXT[savedLang].deviceLockedError);
+      setLoading(false);
+      return;
     }
 
     setStudentInfo({
@@ -1585,7 +1581,7 @@ export default function StudentPortal() {
           </span>
 
           <button
-            onClick={handleLogout}
+            onClick={() => handleLogout(true)}
             className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-red-600 hover:text-white text-slate-300 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />

@@ -26,7 +26,6 @@ function parseStoredDeviceRecord(rawDeviceId: string | null | undefined): {
     };
   }
 
-  // Legacy format (before hybrid upgrade)
   return {
     token: parts[0]?.trim() || '',
     hwSig: '',
@@ -60,12 +59,12 @@ export async function POST(req: Request) {
       .replace(/\|/g, '-')
       .trim();
 
-    // Build unified composite device record (fits existing device_id text column)
+    // Build unified composite session record (fits existing device_id text column)
     const newCompositeDeviceId = cleanHwSig
       ? `${cleanToken}|${cleanHwSig}|${cleanLabel}`
       : cleanToken;
 
-    // 1. Safe parameterized lookup (prevents PostgREST .or() filter injection)
+    // 1. Safe parameterized lookup
     let { data: stu } = await supabase
       .from('students')
       .select('*')
@@ -99,11 +98,11 @@ export async function POST(req: Request) {
       );
     }
 
-    // 3. Enforce Resilient 1-Device Lock on Server Side
-    let finalDeviceIdToReturn = stu.device_id || newCompositeDeviceId;
+    // 3. Enforce Single Active Session (Hardware lock removed; must logout before logging in elsewhere)
+    let finalDeviceIdToReturn = newCompositeDeviceId;
 
     if (!stu.device_id) {
-      // First-ever login: bind to this device
+      // No active session -> Create new active session
       const { error: updateErr } = await supabase
         .from('students')
         .update({ device_id: newCompositeDeviceId })
@@ -111,7 +110,7 @@ export async function POST(req: Request) {
 
       if (updateErr) {
         return NextResponse.json(
-          { error: 'Failed to register device security lock.' },
+          { error: 'Failed to create active session.' },
           { status: 500 }
         );
       }
@@ -119,45 +118,19 @@ export async function POST(req: Request) {
     } else {
       const stored = parseStoredDeviceRecord(stu.device_id);
 
-      if (stored.isLegacy) {
-        // Smoothly migrate legacy device_id to the new resilient format on login
-        await supabase
-          .from('students')
-          .update({ device_id: newCompositeDeviceId })
-          .eq('id', stu.id);
-        finalDeviceIdToReturn = newCompositeDeviceId;
+      // Only allow if exact same browser session token matches
+      const isTokenMatch = stored.token !== '' && stored.token === cleanToken;
+
+      if (isTokenMatch) {
+        finalDeviceIdToReturn = stu.device_id;
       } else {
-        // Check 1: Exact persistent browser token match
-        const isTokenMatch = stored.token !== '' && stored.token === cleanToken;
-
-        // Check 2: Same physical device hardware match (e.g. switched from WhatsApp browser to Chrome/Safari)
-        const isHardwareMatch =
-          stored.hwSig !== '' &&
-          cleanHwSig !== '' &&
-          stored.hwSig !== 'HW-FALLBACK' &&
-          stored.hwSig === cleanHwSig;
-
-        if (isTokenMatch || isHardwareMatch) {
-          // If matched via hardware signature from another browser on the SAME phone, keep token synced
-          if (!isTokenMatch && isHardwareMatch) {
-            const syncedRecord = `${cleanToken}|${stored.hwSig}|${cleanLabel}`;
-            await supabase
-              .from('students')
-              .update({ device_id: syncedRecord })
-              .eq('id', stu.id);
-            finalDeviceIdToReturn = syncedRecord;
-          } else {
-            finalDeviceIdToReturn = stu.device_id;
-          }
-        } else {
-          // Different phone / computer detected -> Block login
-          return NextResponse.json(
-            {
-              error: `⚠️ Device Lock Active: Your account is already linked to another device (${stored.label}). Please contact your teacher to unlock your device before logging in from a new device.`
-            },
-            { status: 403 }
-          );
-        }
+        // Active session exists on another device or browser -> Block login until logged out
+        return NextResponse.json(
+          {
+            error: `⚠️ Already Logged In: Your account currently has an active session on (${stored.label}). Please log out from that device/browser first, or contact your teacher to unlock it.`
+          },
+          { status: 403 }
+        );
       }
     }
 

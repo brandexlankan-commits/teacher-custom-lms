@@ -52,7 +52,7 @@ export async function POST(req: Request) {
       .replace(/\|/g, '-')
       .trim();
 
-    // 1. Verify Student & Resilient 1-Device Lock
+    // 1. Verify Student & Single Active Session Lock
     const { data: stu } = await supabase
       .from('students')
       .select('*')
@@ -65,39 +65,15 @@ export async function POST(req: Request) {
 
     if (stu.device_id) {
       const stored = parseStoredDeviceRecord(stu.device_id);
-      if (stored.isLegacy) {
-        // Legacy format match check
-        if (stored.token !== cleanToken && !cleanToken.startsWith('DEV-')) {
-          return NextResponse.json(
-            { error: 'Device Security Violation: Access is locked to your registered device.' },
-            { status: 403 }
-          );
-        }
-      } else {
-        const isTokenMatch = stored.token !== '' && stored.token === cleanToken;
-        const isHardwareMatch =
-          stored.hwSig !== '' &&
-          cleanHwSig !== '' &&
-          stored.hwSig !== 'HW-FALLBACK' &&
-          stored.hwSig === cleanHwSig;
+      const isTokenMatch = stored.token !== '' && stored.token === cleanToken;
 
-        if (!isTokenMatch && !isHardwareMatch) {
-          return NextResponse.json(
-            {
-              error: `Device Security Violation: Access is locked to your registered device (${stored.label}).`
-            },
-            { status: 403 }
-          );
-        }
-
-        // Sync token if matched via hardware signature from another browser on same device
-        if (!isTokenMatch && isHardwareMatch) {
-          const syncedRecord = `${cleanToken}|${stored.hwSig}|${cleanLabel}`;
-          await supabase
-            .from('students')
-            .update({ device_id: syncedRecord })
-            .eq('id', stu.id);
-        }
+      if (!isTokenMatch) {
+        return NextResponse.json(
+          {
+            error: `Session Security Violation: Your account is currently active on another device/browser (${stored.label}).`
+          },
+          { status: 403 }
+        );
       }
     }
 
