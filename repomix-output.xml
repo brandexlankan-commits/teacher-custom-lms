@@ -671,190 +671,6 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 }
 </file>
 
-<file path="app/api/student-auth/route.ts">
-import { NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
-
-/**
- * Helper to parse stored device_id string.
- * Format: "DEV-<HW_HASH>-<RAND>|<HW-XXXX-YYYY>|<Device Label>"
- * Also supports legacy "DEV-XXXX-YYYY" format smoothly.
- */
-function parseStoredDeviceRecord(rawDeviceId: string | null | undefined): {
-  token: string;
-  hwSig: string;
-  label: string;
-  isLegacy: boolean;
-} {
-  if (!rawDeviceId) {
-    return { token: '', hwSig: '', label: '', isLegacy: false };
-  }
-
-  const parts = String(rawDeviceId).split('|');
-  if (parts.length >= 2) {
-    return {
-      token: parts[0]?.trim() || '',
-      hwSig: parts[1]?.trim() || '',
-      label: parts[2]?.trim() || 'Registered Device',
-      isLegacy: false
-    };
-  }
-
-  // Legacy format (before hybrid upgrade)
-  return {
-    token: parts[0]?.trim() || '',
-    hwSig: '',
-    label: 'Legacy Device',
-    isLegacy: true
-  };
-}
-
-export async function POST(req: Request) {
-  try {
-    const {
-      identifier,
-      password,
-      deviceFingerprint,
-      hardwareSignature,
-      deviceLabel
-    } = await req.json();
-
-    if (!identifier || !password || !deviceFingerprint) {
-      return NextResponse.json(
-        { error: 'Please provide your Index/WhatsApp Number and Password.' },
-        { status: 400 }
-      );
-    }
-
-    const cleanIdentifier = String(identifier).trim();
-    const cleanPassword = String(password).trim();
-    const cleanToken = String(deviceFingerprint).trim();
-    const cleanHwSig = String(hardwareSignature || '').trim();
-    const cleanLabel = String(deviceLabel || 'Student Device')
-      .replace(/\|/g, '-')
-      .trim();
-
-    // Build unified composite device record (fits existing device_id text column)
-    const newCompositeDeviceId = cleanHwSig
-      ? `${cleanToken}|${cleanHwSig}|${cleanLabel}`
-      : cleanToken;
-
-    // 1. Safe parameterized lookup (prevents PostgREST .or() filter injection)
-    let { data: stu } = await supabase
-      .from('students')
-      .select('*')
-      .ilike('index_number', cleanIdentifier)
-      .limit(1)
-      .maybeSingle();
-
-    if (!stu) {
-      const { data: stuByPhone } = await supabase
-        .from('students')
-        .select('*')
-        .eq('whatsapp_number', cleanIdentifier)
-        .limit(1)
-        .maybeSingle();
-      stu = stuByPhone;
-    }
-
-    if (!stu) {
-      return NextResponse.json(
-        { error: 'Invalid Index Number or WhatsApp Number.' },
-        { status: 401 }
-      );
-    }
-
-    // 2. Verify Password
-    const validPassword = stu.password || stu.whatsapp_number || '123456';
-    if (cleanPassword !== validPassword) {
-      return NextResponse.json(
-        { error: 'Incorrect Password.' },
-        { status: 401 }
-      );
-    }
-
-    // 3. Enforce Resilient 1-Device Lock on Server Side
-    let finalDeviceIdToReturn = stu.device_id || newCompositeDeviceId;
-
-    if (!stu.device_id) {
-      // First-ever login: bind to this device
-      const { error: updateErr } = await supabase
-        .from('students')
-        .update({ device_id: newCompositeDeviceId })
-        .eq('id', stu.id);
-
-      if (updateErr) {
-        return NextResponse.json(
-          { error: 'Failed to register device security lock.' },
-          { status: 500 }
-        );
-      }
-      finalDeviceIdToReturn = newCompositeDeviceId;
-    } else {
-      const stored = parseStoredDeviceRecord(stu.device_id);
-
-      if (stored.isLegacy) {
-        // Smoothly migrate legacy device_id to the new resilient format on login
-        await supabase
-          .from('students')
-          .update({ device_id: newCompositeDeviceId })
-          .eq('id', stu.id);
-        finalDeviceIdToReturn = newCompositeDeviceId;
-      } else {
-        // Check 1: Exact persistent browser token match
-        const isTokenMatch = stored.token !== '' && stored.token === cleanToken;
-
-        // Check 2: Same physical device hardware match (e.g. switched from WhatsApp browser to Chrome/Safari)
-        const isHardwareMatch =
-          stored.hwSig !== '' &&
-          cleanHwSig !== '' &&
-          stored.hwSig !== 'HW-FALLBACK' &&
-          stored.hwSig === cleanHwSig;
-
-        if (isTokenMatch || isHardwareMatch) {
-          // If matched via hardware signature from another browser on the SAME phone, keep token synced
-          if (!isTokenMatch && isHardwareMatch) {
-            const syncedRecord = `${cleanToken}|${stored.hwSig}|${cleanLabel}`;
-            await supabase
-              .from('students')
-              .update({ device_id: syncedRecord })
-              .eq('id', stu.id);
-            finalDeviceIdToReturn = syncedRecord;
-          } else {
-            finalDeviceIdToReturn = stu.device_id;
-          }
-        } else {
-          // Different phone / computer detected -> Block login
-          return NextResponse.json(
-            {
-              error: `⚠️ Device Lock Active: Your account is already linked to another device (${stored.label}). Please contact your teacher to unlock your device before logging in from a new device.`
-            },
-            { status: 403 }
-          );
-        }
-      }
-    }
-
-    // 4. Return safe student session payload (excluding password)
-    return NextResponse.json({
-      success: true,
-      student: {
-        id: stu.id,
-        full_name: stu.full_name,
-        index_number: stu.index_number,
-        whatsapp_number: stu.whatsapp_number,
-        device_id: finalDeviceIdToReturn
-      }
-    });
-  } catch (err: any) {
-    return NextResponse.json(
-      { error: 'Authentication Error: ' + err.message },
-      { status: 500 }
-    );
-  }
-}
-</file>
-
 <file path="app/api/zoom/attendance/route.ts">
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
@@ -1155,6 +971,256 @@ body {
 }
 </file>
 
+<file path="app/api/student-auth/route.ts">
+import { NextResponse } from 'next/server';
+import { supabase } from '@/lib/supabase';
+
+/**
+ * Helper to parse stored device_id string.
+ * Format: "DEV-<HW_HASH>-<RAND>|<HW-XXXX-YYYY>|<Device Label>"
+ * Also supports legacy "DEV-XXXX-YYYY" format smoothly.
+ */
+function parseStoredDeviceRecord(rawDeviceId: string | null | undefined): {
+  token: string;
+  hwSig: string;
+  label: string;
+  isLegacy: boolean;
+} {
+  if (!rawDeviceId) {
+    return { token: '', hwSig: '', label: '', isLegacy: false };
+  }
+
+  const parts = String(rawDeviceId).split('|');
+  if (parts.length >= 2) {
+    return {
+      token: parts[0]?.trim() || '',
+      hwSig: parts[1]?.trim() || '',
+      label: parts[2]?.trim() || 'Registered Device',
+      isLegacy: false
+    };
+  }
+
+  return {
+    token: parts[0]?.trim() || '',
+    hwSig: '',
+    label: 'Legacy Device',
+    isLegacy: true
+  };
+}
+
+export async function POST(req: Request) {
+  try {
+    const {
+      identifier,
+      password,
+      deviceFingerprint,
+      hardwareSignature,
+      deviceLabel
+    } = await req.json();
+
+    if (!identifier || !password || !deviceFingerprint) {
+      return NextResponse.json(
+        { error: 'Please provide your Index/WhatsApp Number and Password.' },
+        { status: 400 }
+      );
+    }
+
+    const cleanIdentifier = String(identifier).trim();
+    const cleanPassword = String(password).trim();
+    const cleanToken = String(deviceFingerprint).trim();
+    const cleanHwSig = String(hardwareSignature || '').trim();
+    const cleanLabel = String(deviceLabel || 'Student Device')
+      .replace(/\|/g, '-')
+      .trim();
+
+    // Build unified composite session record (fits existing device_id text column)
+    const newCompositeDeviceId = cleanHwSig
+      ? `${cleanToken}|${cleanHwSig}|${cleanLabel}`
+      : cleanToken;
+
+    // 1. Safe parameterized lookup
+    let { data: stu } = await supabase
+      .from('students')
+      .select('*')
+      .ilike('index_number', cleanIdentifier)
+      .limit(1)
+      .maybeSingle();
+
+    if (!stu) {
+      const { data: stuByPhone } = await supabase
+        .from('students')
+        .select('*')
+        .eq('whatsapp_number', cleanIdentifier)
+        .limit(1)
+        .maybeSingle();
+      stu = stuByPhone;
+    }
+
+    if (!stu) {
+      return NextResponse.json(
+        { error: 'Invalid Index Number or WhatsApp Number.' },
+        { status: 401 }
+      );
+    }
+
+    // 2. Verify Password
+    const validPassword = stu.password || stu.whatsapp_number || '123456';
+    if (cleanPassword !== validPassword) {
+      return NextResponse.json(
+        { error: 'Incorrect Password.' },
+        { status: 401 }
+      );
+    }
+
+    // 3. Enforce Single Active Session (Hardware lock removed; must logout before logging in elsewhere)
+    let finalDeviceIdToReturn = newCompositeDeviceId;
+
+    if (!stu.device_id) {
+      // No active session -> Create new active session
+      const { error: updateErr } = await supabase
+        .from('students')
+        .update({ device_id: newCompositeDeviceId })
+        .eq('id', stu.id);
+
+      if (updateErr) {
+        return NextResponse.json(
+          { error: 'Failed to create active session.' },
+          { status: 500 }
+        );
+      }
+      finalDeviceIdToReturn = newCompositeDeviceId;
+    } else {
+      const stored = parseStoredDeviceRecord(stu.device_id);
+
+      // Only allow if exact same browser session token matches
+      const isTokenMatch = stored.token !== '' && stored.token === cleanToken;
+
+      if (isTokenMatch) {
+        finalDeviceIdToReturn = stu.device_id;
+      } else {
+        // Active session exists on another device or browser -> Block login until logged out
+        return NextResponse.json(
+          {
+            error: `⚠️ Already Logged In: Your account currently has an active session on (${stored.label}). Please log out from that device/browser first, or contact your teacher to unlock it.`
+          },
+          { status: 403 }
+        );
+      }
+    }
+
+    // 4. Return safe student session payload (excluding password)
+    return NextResponse.json({
+      success: true,
+      student: {
+        id: stu.id,
+        full_name: stu.full_name,
+        index_number: stu.index_number,
+        whatsapp_number: stu.whatsapp_number,
+        device_id: finalDeviceIdToReturn
+      }
+    });
+  } catch (err: any) {
+    return NextResponse.json(
+      { error: 'Authentication Error: ' + err.message },
+      { status: 500 }
+    );
+  }
+}
+</file>
+
+<file path="app/layout.tsx">
+import type { Metadata } from "next";
+import { Geist, Geist_Mono, Noto_Sans_Tamil } from "next/font/google";
+import "./globals.css";
+
+const geistSans = Geist({
+  variable: "--font-geist-sans",
+  subsets: ["latin"],
+});
+
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
+  subsets: ["latin"],
+});
+
+const notoSansTamil = Noto_Sans_Tamil({
+  variable: "--font-noto-sans-tamil",
+  subsets: ["tamil"],
+  weight: ["400", "500", "600", "700", "800", "900"],
+});
+
+export const metadata: Metadata = {
+  metadataBase: new URL("https://sciencehubjaffna.com"),
+  title: {
+    default: "Science Hub - Jaffna | Official Online Learning Portal",
+    template: "%s | Science Hub - Jaffna",
+  },
+  description:
+    "Official Learning Management System of Science Hub - Jaffna (Education changes the world) for Live Zoom Classes, Study Tutes, Past Lesson Recordings, and Timed Online Exams.",
+  keywords: [
+    "Science Hub Jaffna",
+    "Jaffna Tuition",
+    "Online Learning Portal",
+    "Sri Lanka LMS",
+    "Live Zoom Classes",
+    "Science Hub",
+  ],
+  alternates: {
+    canonical: "https://sciencehubjaffna.com",
+  },
+  openGraph: {
+    type: "website",
+    url: "https://sciencehubjaffna.com",
+    siteName: "Science Hub - Jaffna",
+    title: "Science Hub - Jaffna | Official Online Learning Portal",
+    description:
+      "Official Learning Management System of Science Hub - Jaffna (Education changes the world) for Live Zoom Classes, Study Tutes, Past Lesson Recordings, and Timed Online Exams.",
+    images: [
+      {
+        url: "/logo.jpg",
+        width: 800,
+        height: 800,
+        alt: "Science Hub - Jaffna Logo",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary",
+    title: "Science Hub - Jaffna | Official Online Learning Portal",
+    description:
+      "Official Learning Management System of Science Hub - Jaffna for Live Zoom Classes, Study Tutes, Past Lesson Recordings, and Timed Online Exams.",
+    images: ["/logo.jpg"],
+  },
+  icons: {
+    icon: "/logo.jpg",
+    apple: "/logo.jpg",
+  },
+};
+
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <html
+      lang="en"
+      className={`${geistSans.variable} ${geistMono.variable} ${notoSansTamil.variable} h-full antialiased`}
+    >
+      <body
+        style={{
+          fontFamily:
+            "var(--font-geist-sans), var(--font-noto-sans-tamil), sans-serif",
+        }}
+        className="min-h-full flex flex-col"
+      >
+        {children}
+      </body>
+    </html>
+  );
+}
+</file>
+
 <file path="app/api/zoom/join/route.ts">
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
@@ -1210,7 +1276,7 @@ export async function POST(req: Request) {
       .replace(/\|/g, '-')
       .trim();
 
-    // 1. Verify Student & Resilient 1-Device Lock
+    // 1. Verify Student & Single Active Session Lock
     const { data: stu } = await supabase
       .from('students')
       .select('*')
@@ -1223,39 +1289,15 @@ export async function POST(req: Request) {
 
     if (stu.device_id) {
       const stored = parseStoredDeviceRecord(stu.device_id);
-      if (stored.isLegacy) {
-        // Legacy format match check
-        if (stored.token !== cleanToken && !cleanToken.startsWith('DEV-')) {
-          return NextResponse.json(
-            { error: 'Device Security Violation: Access is locked to your registered device.' },
-            { status: 403 }
-          );
-        }
-      } else {
-        const isTokenMatch = stored.token !== '' && stored.token === cleanToken;
-        const isHardwareMatch =
-          stored.hwSig !== '' &&
-          cleanHwSig !== '' &&
-          stored.hwSig !== 'HW-FALLBACK' &&
-          stored.hwSig === cleanHwSig;
+      const isTokenMatch = stored.token !== '' && stored.token === cleanToken;
 
-        if (!isTokenMatch && !isHardwareMatch) {
-          return NextResponse.json(
-            {
-              error: `Device Security Violation: Access is locked to your registered device (${stored.label}).`
-            },
-            { status: 403 }
-          );
-        }
-
-        // Sync token if matched via hardware signature from another browser on same device
-        if (!isTokenMatch && isHardwareMatch) {
-          const syncedRecord = `${cleanToken}|${stored.hwSig}|${cleanLabel}`;
-          await supabase
-            .from('students')
-            .update({ device_id: syncedRecord })
-            .eq('id', stu.id);
-        }
+      if (!isTokenMatch) {
+        return NextResponse.json(
+          {
+            error: `Session Security Violation: Your account is currently active on another device/browser (${stored.label}).`
+          },
+          { status: 403 }
+        );
       }
     }
 
@@ -1457,99 +1499,6 @@ export async function POST(req: Request) {
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
-}
-</file>
-
-<file path="app/layout.tsx">
-import type { Metadata } from "next";
-import { Geist, Geist_Mono, Noto_Sans_Tamil } from "next/font/google";
-import "./globals.css";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
-const notoSansTamil = Noto_Sans_Tamil({
-  variable: "--font-noto-sans-tamil",
-  subsets: ["tamil"],
-  weight: ["400", "500", "600", "700", "800", "900"],
-});
-
-export const metadata: Metadata = {
-  metadataBase: new URL("https://sciencehubjaffna.com"),
-  title: {
-    default: "Science Hub - Jaffna | Official Online Learning Portal",
-    template: "%s | Science Hub - Jaffna",
-  },
-  description:
-    "Official Learning Management System of Science Hub - Jaffna (Education changes the world) for Live Zoom Classes, Study Tutes, Past Lesson Recordings, and Timed Online Exams.",
-  keywords: [
-    "Science Hub Jaffna",
-    "Jaffna Tuition",
-    "Online Learning Portal",
-    "Sri Lanka LMS",
-    "Live Zoom Classes",
-    "Science Hub",
-  ],
-  alternates: {
-    canonical: "https://sciencehubjaffna.com",
-  },
-  openGraph: {
-    type: "website",
-    url: "https://sciencehubjaffna.com",
-    siteName: "Science Hub - Jaffna",
-    title: "Science Hub - Jaffna | Official Online Learning Portal",
-    description:
-      "Official Learning Management System of Science Hub - Jaffna (Education changes the world) for Live Zoom Classes, Study Tutes, Past Lesson Recordings, and Timed Online Exams.",
-    images: [
-      {
-        url: "/logo.jpg",
-        width: 800,
-        height: 800,
-        alt: "Science Hub - Jaffna Logo",
-      },
-    ],
-  },
-  twitter: {
-    card: "summary",
-    title: "Science Hub - Jaffna | Official Online Learning Portal",
-    description:
-      "Official Learning Management System of Science Hub - Jaffna for Live Zoom Classes, Study Tutes, Past Lesson Recordings, and Timed Online Exams.",
-    images: ["/logo.jpg"],
-  },
-  icons: {
-    icon: "/logo.jpg",
-    apple: "/logo.jpg",
-  },
-};
-
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${notoSansTamil.variable} h-full antialiased`}
-    >
-      <body
-        style={{
-          fontFamily:
-            "var(--font-geist-sans), var(--font-noto-sans-tamil), sans-serif",
-        }}
-        className="min-h-full flex flex-col"
-      >
-        {children}
-      </body>
-    </html>
-  );
 }
 </file>
 
@@ -5703,7 +5652,18 @@ export default function StudentPortal() {
 
   const isUnlocked = isFreeCard || hasValidExtension || isWithinGracePeriod || isCurrentMonthApproved;
 
-  const handleLogout = useCallback(() => {
+  const handleLogout = useCallback(async (clearRemoteSession: boolean = true) => {
+    try {
+      if (clearRemoteSession) {
+        const saved = localStorage.getItem('lms_student_session');
+        const targetId = studentInfo?.id || (saved ? JSON.parse(saved)?.id : null);
+        if (targetId) {
+          await supabase.from('students').update({ device_id: null }).eq('id', targetId);
+        }
+      }
+    } catch {
+      // Ignore network error during logout cleanup
+    }
     localStorage.removeItem('lms_student_session');
     localStorage.removeItem('lms_selected_course_id');
     setStudentInfo(null);
@@ -5712,7 +5672,7 @@ export default function StudentPortal() {
     setEnrollmentInfo(null);
     setActiveQuiz(null);
     setActiveVideoId(null);
-  }, []);
+  }, [studentInfo?.id]);
 
   // Load course-specific materials, Zoom links, quizzes, recordings, slips & attendance
   const loadCourseResources = useCallback(async (studentId: string, enrollmentRecord: Enrollment) => {
@@ -5797,36 +5757,21 @@ export default function StudentPortal() {
     setLoading(true);
     const { data: stu } = await supabase.from('students').select('*').eq('id', studentId).maybeSingle();
     if (!stu) {
-      handleLogout();
+      await handleLogout(false);
       setLoading(false);
       return;
     }
 
-    const { deviceFingerprint, hardwareSignature, deviceLabel } = getOrCreateDeviceIdentity();
-    const compositeDeviceId = `${deviceFingerprint}|${hardwareSignature}|${deviceLabel}`;
+    const { deviceFingerprint } = getOrCreateDeviceIdentity();
+    const stored = parseStoredDeviceRecord(stu.device_id);
+    const isTokenMatch = Boolean(stu.device_id) && stored.token !== '' && stored.token === deviceFingerprint;
 
-    if (!stu.device_id) {
-      await supabase.from('students').update({ device_id: compositeDeviceId }).eq('id', stu.id);
-    } else {
-      const stored = parseStoredDeviceRecord(stu.device_id);
-      if (stored.isLegacy) {
-        await supabase.from('students').update({ device_id: compositeDeviceId }).eq('id', stu.id);
-      } else {
-        const isTokenMatch = stored.token !== '' && stored.token === deviceFingerprint;
-        const isHardwareMatch =
-          stored.hwSig !== '' &&
-          hardwareSignature !== '' &&
-          stored.hwSig !== 'HW-FALLBACK' &&
-          stored.hwSig === hardwareSignature;
-
-        if (!isTokenMatch && !isHardwareMatch) {
-          handleLogout();
-          const savedLang = (localStorage.getItem('lms_student_lang') as Lang) || 'en';
-          setLoginError(STUDENT_UI_TEXT[savedLang].deviceLockedError);
-          setLoading(false);
-          return;
-        }
-      }
+    if (!isTokenMatch) {
+      await handleLogout(false);
+      const savedLang = (localStorage.getItem('lms_student_lang') as Lang) || 'en';
+      setLoginError(STUDENT_UI_TEXT[savedLang].deviceLockedError);
+      setLoading(false);
+      return;
     }
 
     setStudentInfo({
@@ -6607,7 +6552,7 @@ export default function StudentPortal() {
           </span>
 
           <button
-            onClick={handleLogout}
+            onClick={() => handleLogout(true)}
             className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-red-600 hover:text-white text-slate-300 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />

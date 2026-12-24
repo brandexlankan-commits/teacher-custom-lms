@@ -8,7 +8,7 @@ import {
   Download, ShieldCheck, PlaySquare, 
   Lock, X, CreditCard, AlertCircle, LogOut, KeyRound, Smartphone, Upload, Loader2,
   ShieldAlert, ArrowRight, MessageSquare, Play, Pause, RotateCcw, RotateCw,
-  Volume2, VolumeX, Maximize, Globe, Layers, ChevronDown
+  Volume2, VolumeX, Maximize, Globe, Layers, ChevronDown, FileText
 } from 'lucide-react';
 
 type Lang = 'en' | 'ta';
@@ -70,6 +70,30 @@ interface QuizQuestion {
   correct_option?: number;
   sample_answer?: string;
   marks?: number;
+}
+
+interface ExamPaper {
+  id: string;
+  course_id: string;
+  title: string;
+  description?: string;
+  paper_url: string;
+  paper_type?: 'Structured' | 'Essay' | 'Mixed' | string;
+  total_marks?: number;
+  start_time?: string;
+  deadline: string;
+  created_at?: string;
+}
+
+interface PaperSubmission {
+  id: string;
+  paper_id: string;
+  student_id: string;
+  answer_url: string;
+  marks?: number | null;
+  teacher_feedback?: string | null;
+  status?: 'Submitted' | 'Graded' | string;
+  submitted_at?: string;
 }
 
 declare global {
@@ -196,6 +220,21 @@ const STUDENT_UI_TEXT = {
       `Access Locked: Please upload your bank slip for ${monthLabel} or contact your teacher to take online exams.`,
     alreadyCompletedExamAlert: 'You have already completed this Online Exam. Only one attempt is permitted.',
     noQuestionsAddedAlert: 'Questions have not been added to this exam/quiz yet.',
+
+    // Structured & Essay Papers
+    structuredPapersTitle: 'Structured & Essay Papers',
+    noStructuredPapers: 'No structured or essay papers assigned yet.',
+    downloadPaperBtn: 'Download Paper',
+    uploadAnswerSheetBtn: 'Upload Answer Sheet',
+    uploadingAnswerBtn: 'Uploading...',
+    replaceAnswerBtn: 'Re-upload Answer',
+    deadlinePassedBadge: 'Deadline Passed',
+    notStartedBadge: 'Not Started Yet',
+    submittedPaperBadge: 'Submitted',
+    gradedPaperBadge: 'Graded',
+    viewMySubmissionBtn: 'View My Answer',
+    deadlineLabel: 'Deadline:',
+    paperUploadedAlert: 'Answer sheet uploaded successfully! Your teacher will review and assign marks.',
 
     // Video Player Modal
     protectedStreamBadge: 'Science Hub - Jaffna Protected Stream',
@@ -342,6 +381,21 @@ const STUDENT_UI_TEXT = {
     alreadyCompletedExamAlert: 'நீங்கள் ஏற்கனவே இந்த இணையப் பரீட்சையை முடித்துவிட்டீர்கள். ஒரு முயற்சிக்கு மட்டுமே அனுமதி உண்டு.',
     noQuestionsAddedAlert: 'இந்தப் பரீட்சை / வினாவிடைக்கு இன்னும் வினாக்கள் சேர்க்கப்படவில்லை.',
 
+    // Structured & Essay Papers
+    structuredPapersTitle: 'கட்டமைப்பு & கட்டுரை வினாத்தாள்கள்',
+    noStructuredPapers: 'இதுவரை கட்டமைப்பு அல்லது கட்டுரை வினாத்தாள்கள் எதுவும் வழங்கப்படவில்லை.',
+    downloadPaperBtn: 'வினாத்தாளைப் பதிவிறக்கு',
+    uploadAnswerSheetBtn: 'விடைத்தாளைப் பதிவேற்று',
+    uploadingAnswerBtn: 'பதிவேற்றப்படுகிறது...',
+    replaceAnswerBtn: 'மீண்டும் பதிவேற்று',
+    deadlinePassedBadge: 'காலக்கெடு முடிந்தது',
+    notStartedBadge: 'இன்னும் தொடங்கவில்லை',
+    submittedPaperBadge: 'சமர்ப்பிக்கப்பட்டது',
+    gradedPaperBadge: 'மதிப்பிடப்பட்டது',
+    viewMySubmissionBtn: 'எனது விடையைப் பார்',
+    deadlineLabel: 'இறுதித் திகதி:',
+    paperUploadedAlert: 'விடைத்தாள் வெற்றிகரமாகப் பதிவேற்றப்பட்டது! ஆசிரியர் மதிப்பிட்டு புள்ளிகளை வழங்குவார்.',
+
     // Video Player Modal
     protectedStreamBadge: 'Science Hub - Jaffna பாதுகாக்கப்பட்ட ஒளிபரப்பு',
     pauseBtn: 'இடைநிறுத்து',
@@ -470,7 +524,6 @@ function getOrCreateDeviceIdentity(): {
       getDeviceCookie('lms_device_token');
 
     if (existingToken && existingToken.startsWith('DEV-')) {
-      // If a full composite string was saved earlier, extract just the DEV-... token part
       const cleanTokenOnly = existingToken.split('|')[0];
       localStorage.setItem('lms_device_token', cleanTokenOnly);
       setDeviceCookie('lms_device_token', cleanTokenOnly);
@@ -571,6 +624,18 @@ function getSelectableBillingMonths(baseYm: string): string[] {
   });
 }
 
+function formatCountdown(targetIso: string, currentMs: number): string {
+  const diff = new Date(targetIso).getTime() - currentMs;
+  if (diff <= 0) return '00:00:00';
+  const totalSecs = Math.floor(diff / 1000);
+  const days = Math.floor(totalSecs / 86400);
+  const hrs = Math.floor((totalSecs % 86400) / 3600);
+  const mins = Math.floor((totalSecs % 3600) / 60);
+  const secs = totalSecs % 60;
+  const timePart = `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  return days > 0 ? `${days}d ${timePart}` : timePart;
+}
+
 export default function StudentPortal() {
   const [lang, setLang] = useState<Lang>('en');
   const t = STUDENT_UI_TEXT[lang];
@@ -601,6 +666,13 @@ export default function StudentPortal() {
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
   const [activeVideoId, setActiveVideoId] = useState<string | null>(null);
   const [activeVideoTitle, setActiveVideoTitle] = useState<string>('');
+
+  // Structured & Essay Papers States (Added without touching existing UI)
+  const [examPapers, setExamPapers] = useState<ExamPaper[]>([]);
+  const [paperSubmissionsMap, setPaperSubmissionsMap] = useState<Record<string, PaperSubmission>>({});
+  const [uploadingPaperId, setUploadingPaperId] = useState<string | null>(null);
+  const [paperFiles, setPaperFiles] = useState<Record<string, File | null>>({});
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   // Protected LMS Video Player States & Refs
   const playerWrapperRef = useRef<HTMLDivElement | null>(null);
@@ -660,6 +732,14 @@ export default function StudentPortal() {
     activeQuizRef.current = activeQuiz;
   }, [activeQuiz]);
 
+  // Live 1-second ticker for Structured & Essay Paper countdowns
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
   // Card Type & Fee Calculation based on enrollments.payment_type ('full' | 'half' | 'free') & enrollments.is_free_card
   const payTypeRaw = String(enrollmentInfo?.payment_type || 'full').toLowerCase();
   const isFreeCard = Boolean(enrollmentInfo?.is_free_card) || payTypeRaw === 'free';
@@ -703,7 +783,7 @@ export default function StudentPortal() {
     setActiveVideoId(null);
   }, [studentInfo?.id]);
 
-  // Load course-specific materials, Zoom links, quizzes, recordings, slips & attendance
+  // Load course-specific materials, Zoom links, quizzes, recordings, slips, papers & attendance
   const loadCourseResources = useCallback(async (studentId: string, enrollmentRecord: Enrollment) => {
     const course = enrollmentRecord.courses;
     setCurrentCourse(course);
@@ -716,6 +796,9 @@ export default function StudentPortal() {
     setQuizzes([]);
     setRecordings([]);
     setStudentSlips([]);
+    setExamPapers([]);
+    setPaperSubmissionsMap({});
+    setPaperFiles({});
     setActiveAttendanceId(null);
     setVerifiedStayMinutes(0);
     setAttendanceStatus(null);
@@ -733,7 +816,7 @@ export default function StudentPortal() {
     setActiveMeetings(meetingsList);
     setMinRequiredMinutes(meetingsList[0]?.min_attendance_minutes || 30);
 
-    const [matRes, qzRes, recRes, slpRes, subsRes] = await Promise.all([
+    const [matRes, qzRes, recRes, slpRes, subsRes, paperRes, paperSubRes] = await Promise.all([
       supabase.from('materials').select('*').eq('course_id', course.id).order('created_at', { ascending: false }),
       supabase.from('quizzes').select('*').eq('course_id', course.id).order('created_at', { ascending: false }),
       supabase.from('recordings').select('*').eq('course_id', course.id).order('uploaded_at', { ascending: false }),
@@ -747,6 +830,16 @@ export default function StudentPortal() {
         .from('quiz_submissions')
         .select('*')
         .eq('student_id', studentId)
+        .order('submitted_at', { ascending: false }),
+      supabase
+        .from('exam_papers')
+        .select('*')
+        .eq('course_id', course.id)
+        .order('deadline', { ascending: true }),
+      supabase
+        .from('paper_submissions')
+        .select('*')
+        .eq('student_id', studentId)
         .order('submitted_at', { ascending: false })
     ]);
 
@@ -754,6 +847,7 @@ export default function StudentPortal() {
     setQuizzes((qzRes.data as Quiz[]) || []);
     setRecordings(recRes.data || []);
     setStudentSlips((slpRes.data as BankSlip[]) || []);
+    setExamPapers((paperRes.data as ExamPaper[]) || []);
 
     if (subsRes.data) {
       const subMap: Record<string, any> = {};
@@ -761,6 +855,14 @@ export default function StudentPortal() {
         if (!subMap[s.quiz_id]) subMap[s.quiz_id] = s;
       });
       setMySubmissionsMap(subMap);
+    }
+
+    if (paperSubRes.data) {
+      const pSubMap: Record<string, PaperSubmission> = {};
+      paperSubRes.data.forEach((ps: any) => {
+        if (!pSubMap[ps.paper_id]) pSubMap[ps.paper_id] = ps as PaperSubmission;
+      });
+      setPaperSubmissionsMap(pSubMap);
     }
 
     const todayStart = new Date();
@@ -1245,6 +1347,74 @@ export default function StudentPortal() {
       alert('Upload Error: ' + err.message);
     } finally {
       setIsUploadingSlip(false);
+    }
+  };
+
+  // Structured & Essay Paper Answer Sheet Upload Handler
+  const handleUploadPaperAnswer = async (paper: ExamPaper) => {
+    const file = paperFiles[paper.id];
+    if (!file || !studentInfo || !isUnlocked) return;
+
+    setUploadingPaperId(paper.id);
+    try {
+      const fileExt = file.name.split('.').pop() || 'pdf';
+      const filePath = `paper-submissions/${paper.id}_${studentInfo.indexNo}_${Date.now()}.${fileExt}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from('lms-files')
+        .upload(filePath, file, { upsert: true });
+
+      if (uploadError) throw new Error(uploadError.message);
+
+      const { data: urlData } = supabase.storage
+        .from('lms-files')
+        .getPublicUrl(filePath);
+
+      const existingSub = paperSubmissionsMap[paper.id];
+      let savedSub: PaperSubmission | null = null;
+
+      if (existingSub?.id) {
+        const { data, error: updErr } = await supabase
+          .from('paper_submissions')
+          .update({
+            answer_url: urlData.publicUrl,
+            status: 'Submitted',
+            submitted_at: new Date().toISOString()
+          })
+          .eq('id', existingSub.id)
+          .select()
+          .single();
+
+        if (updErr) throw new Error(updErr.message);
+        savedSub = data as PaperSubmission;
+      } else {
+        const { data, error: insErr } = await supabase
+          .from('paper_submissions')
+          .insert([{
+            paper_id: paper.id,
+            student_id: studentInfo.id,
+            answer_url: urlData.publicUrl,
+            status: 'Submitted'
+          }])
+          .select()
+          .single();
+
+        if (insErr) throw new Error(insErr.message);
+        savedSub = data as PaperSubmission;
+      }
+
+      if (savedSub) {
+        setPaperSubmissionsMap((prev) => ({
+          ...prev,
+          [paper.id]: savedSub as PaperSubmission
+        }));
+      }
+      setPaperFiles((prev) => ({ ...prev, [paper.id]: null }));
+      alert(t.paperUploadedAlert);
+    } catch (err: any) {
+      alert('Paper Upload Error: ' + err.message);
+    } finally {
+      setUploadingPaperId(null);
     }
   };
 
@@ -1856,7 +2026,6 @@ export default function StudentPortal() {
                     if (mtg.scheduled_start) {
                       const startMs = new Date(mtg.scheduled_start).getTime();
                       const endMs = startMs + (mtg.duration_minutes || 120) * 60000;
-                      const nowMs = Date.now();
                       const diffMins = Math.round((startMs - nowMs) / 60000);
 
                       formattedDate = new Date(mtg.scheduled_start).toLocaleDateString(
@@ -1960,6 +2129,170 @@ export default function StudentPortal() {
                 <div className="flex items-center gap-1.5 text-xs text-amber-400 font-semibold bg-amber-500/10 px-3 py-2 rounded-xl border border-amber-500/20 w-fit">
                   <Clock className="w-4 h-4 animate-pulse" />
                   {t.verifyingAttendanceBadge(verifiedStayMinutes, minRequiredMinutes)}
+                </div>
+              )}
+            </div>
+
+            {/* STRUCTURED & ESSAY PAPERS SECTION (PLUG-IN MODULE) */}
+            <div className="bg-[#0c1322] border border-slate-800/80 p-6 rounded-3xl space-y-5 shadow-xl">
+              <div className="flex items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                    <FileText className="w-5 h-5 text-cyan-400" />
+                    <span>{t.structuredPapersTitle}</span>
+                    {examPapers.length > 0 && (
+                      <span className="text-xs font-mono px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+                        {examPapers.length}
+                      </span>
+                    )}
+                  </h2>
+                </div>
+              </div>
+
+              {examPapers.length === 0 ? (
+                <p className="text-xs text-slate-500">{t.noStructuredPapers}</p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {examPapers.map((paper) => {
+                    const sub = paperSubmissionsMap[paper.id];
+                    const startMs = paper.start_time ? new Date(paper.start_time).getTime() : 0;
+                    const deadlineMs = new Date(paper.deadline).getTime();
+                    const isNotStarted = startMs > 0 && nowMs < startMs;
+                    const isExpired = nowMs > deadlineMs;
+                    const isUploadingThis = uploadingPaperId === paper.id;
+                    const selectedFile = paperFiles[paper.id] || null;
+                    const deadlineStr = new Date(paper.deadline).toLocaleString(
+                      lang === 'ta' ? 'ta-LK' : 'en-US',
+                      { timeZone: 'Asia/Colombo', dateStyle: 'medium', timeStyle: 'short' }
+                    );
+
+                    return (
+                      <div key={paper.id} className="p-5 rounded-2xl bg-[#131c31] border border-slate-700/60 flex flex-col justify-between gap-4">
+                        <div className="space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+                              {paper.paper_type || 'Essay'}
+                            </span>
+                            {sub ? (
+                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
+                                sub.status === 'Graded'
+                                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                  : 'bg-blue-500/15 text-blue-300 border-blue-500/30'
+                              }`}>
+                                {sub.status === 'Graded' ? t.gradedPaperBadge : t.submittedPaperBadge}
+                              </span>
+                            ) : isExpired ? (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-red-500/15 text-red-300 border border-red-500/30">
+                                {t.deadlinePassedBadge}
+                              </span>
+                            ) : isNotStarted ? (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                                {t.notStartedBadge}
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold px-2.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                                <Clock className="w-3 h-3 animate-pulse" />
+                                {formatCountdown(paper.deadline, nowMs)}
+                              </span>
+                            )}
+                          </div>
+
+                          <h3 className="text-sm font-bold text-white">{paper.title}</h3>
+                          {paper.description && (
+                            <p className="text-xs text-slate-400">{paper.description}</p>
+                          )}
+
+                          <p className="text-[11px] text-slate-400 font-mono">
+                            {t.deadlineLabel} {deadlineStr} (SL Time)
+                          </p>
+
+                          {sub && (sub.marks !== null && sub.marks !== undefined) && (
+                            <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-xs font-bold">
+                              {t.scoreLabel}: {sub.marks} / {paper.total_marks || 100}
+                            </div>
+                          )}
+
+                          {sub?.teacher_feedback && (
+                            <p className="text-[11px] text-blue-300 bg-blue-500/10 px-2.5 py-2 rounded-lg border border-blue-500/20 flex items-start gap-1.5">
+                              <MessageSquare className="w-3.5 h-3.5 text-blue-400 flex-shrink-0 mt-0.5" />
+                              <span>{sub.teacher_feedback}</span>
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="space-y-2.5 pt-1">
+                          {!isUnlocked ? (
+                            <button
+                              disabled
+                              className="w-full py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 bg-slate-800/80 border border-slate-700 text-slate-400 cursor-not-allowed"
+                            >
+                              <Lock className="w-3.5 h-3.5 text-amber-400" />
+                              <span>{t.lockedPaymentRequired}</span>
+                            </button>
+                          ) : (
+                            <>
+                              <div className="flex flex-wrap gap-2">
+                                {!isNotStarted && (
+                                  <a
+                                    href={paper.paper_url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="flex-1 py-2 px-3 rounded-xl bg-cyan-500/15 hover:bg-cyan-600 text-cyan-300 hover:text-white border border-cyan-500/30 text-xs font-bold flex items-center justify-center gap-1.5 transition"
+                                  >
+                                    <Download className="w-3.5 h-3.5" />
+                                    <span>{t.downloadPaperBtn}</span>
+                                  </a>
+                                )}
+                                {sub?.answer_url && (
+                                  <a
+                                    href={sub.answer_url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center justify-center gap-1.5 transition"
+                                  >
+                                    <FileText className="w-3.5 h-3.5" />
+                                    <span>{t.viewMySubmissionBtn}</span>
+                                  </a>
+                                )}
+                              </div>
+
+                              {!isNotStarted && !isExpired && sub?.status !== 'Graded' && (
+                                <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                                  <input
+                                    type="file"
+                                    accept=".pdf,image/*"
+                                    disabled={isUploadingThis}
+                                    onChange={(e) =>
+                                      setPaperFiles((prev) => ({
+                                        ...prev,
+                                        [paper.id]: e.target.files?.[0] || null
+                                      }))
+                                    }
+                                    className="flex-1 min-w-0 bg-[#070b14] border border-slate-700 rounded-xl px-2.5 py-1.5 text-[11px] text-slate-300 file:mr-2 file:py-1 file:px-2 file:rounded-lg file:border-0 file:text-[10px] file:font-bold file:bg-cyan-600/20 file:text-cyan-300 cursor-pointer"
+                                  />
+                                  <button
+                                    type="button"
+                                    disabled={isUploadingThis || !selectedFile}
+                                    onClick={() => handleUploadPaperAnswer(paper)}
+                                    className="px-3 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50 flex-shrink-0"
+                                  >
+                                    {isUploadingThis ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                                    <span>
+                                      {isUploadingThis
+                                        ? t.uploadingAnswerBtn
+                                        : sub
+                                        ? t.replaceAnswerBtn
+                                        : t.uploadAnswerSheetBtn}
+                                    </span>
+                                  </button>
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
