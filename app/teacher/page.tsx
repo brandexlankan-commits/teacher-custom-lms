@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import PhysicalClassTab from '@/components/PhysicalClassTab';
+import PdfExamsTeacherTab from '@/components/PdfExamsTeacherTab';
 import { 
   Users, BookOpen, Video, HelpCircle, Plus, 
   Settings, CheckCircle2, ExternalLink, 
@@ -103,6 +104,7 @@ const UI_TEXT = {
     tabRecordings: 'Lesson Recordings',
     tabContent: 'Tutes & Notes',
     tabQuizzes: 'Exams & Quizzes',
+    tabPdfExams: 'Live PDF Exams',
 
     // Tab 1: Zoom
     createZoomMeetingTitle: 'Schedule Protected Zoom Class',
@@ -448,6 +450,7 @@ const UI_TEXT = {
     tabRecordings: 'பாடப் பதிவுகள்',
     tabContent: 'பயிற்சித் தாள்கள் & குறிப்புகள்',
     tabQuizzes: 'பரீட்சைகள் & வினாவிடைகள்',
+    tabPdfExams: 'நேரலை PDF பரீட்சைகள்',
 
     // Tab 1: Zoom
     createZoomMeetingTitle: 'பாதுகாக்கப்பட்ட Zoom வகுப்பைத் திட்டமிடு',
@@ -851,7 +854,7 @@ export default function TeacherMasterDashboard() {
 
   // Selected Course Management State
   const [selectedCourse, setSelectedCourse] = useState<any | null>(null);
-  const [activeTab, setActiveTab] = useState<'zoom' | 'physical' | 'students' | 'recordings' | 'content' | 'quizzes'>('zoom');
+  const [activeTab, setActiveTab] = useState<'zoom' | 'physical' | 'students' | 'recordings' | 'content' | 'quizzes' | 'pdf_exams'>('zoom');
 
   // Bank Slip Status Filter Tab ('Pending' | 'Approved' | 'Rejected' | 'All')
   const [slipFilterTab, setSlipFilterTab] = useState<'Pending' | 'Approved' | 'Rejected' | 'All'>('Pending');
@@ -3676,6 +3679,15 @@ export default function TeacherMasterDashboard() {
               >
                 <HelpCircle className="w-4 h-4" /> {t.tabQuizzes} ({quizzes.length})
               </button>
+
+              <button
+                onClick={() => setActiveTab('pdf_exams')}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer whitespace-nowrap ${
+                  activeTab === 'pdf_exams' ? 'bg-cyan-600 text-white shadow-lg shadow-cyan-600/30' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <FileText className="w-4 h-4" /> {t.tabPdfExams}
+              </button>
             </div>
 
             {/* TAB 1: ZOOM (MULTIPLE SCHEDULES + DELETE OPTION) */}
@@ -4880,6 +4892,14 @@ export default function TeacherMasterDashboard() {
               </div>
             )}
 
+            {/* TAB 6: LIVE TIMED PDF EXAMS & ASSIGNMENTS */}
+            {activeTab === 'pdf_exams' && (
+              <PdfExamsTeacherTab
+                course={selectedCourse}
+                students={students}
+              />
+            )}
+
           </div>
         )}
       </main>
@@ -5031,20 +5051,20 @@ export default function TeacherMasterDashboard() {
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-2">
+            <div className="flex items-center gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setEditingStudent(null)}
-                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 cursor-pointer"
+                className="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 rounded-xl text-xs font-bold transition cursor-pointer"
               >
                 {t.cancel}
               </button>
               <button
                 type="submit"
                 disabled={isUpdatingStudent}
-                className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-500 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
-                {isUpdatingStudent && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {isUpdatingStudent ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
                 <span>{t.saveClassChangesBtn}</span>
               </button>
             </div>
@@ -5055,14 +5075,13 @@ export default function TeacherMasterDashboard() {
       {/* ================= MODAL: ASSIGN ADDITIONAL CLASSES TO EXISTING STUDENT ================= */}
       {selectedStudentForClasses && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <form onSubmit={handleSaveAssignedClasses} className="bg-[#0c1322] border border-slate-700 rounded-3xl w-full max-w-lg p-6 shadow-2xl space-y-5">
+          <form onSubmit={handleSaveAssignedClasses} className="bg-[#0c1322] border border-slate-700 rounded-3xl w-full max-w-lg p-6 md:p-7 shadow-2xl space-y-5">
             <div className="flex items-start justify-between border-b border-slate-800 pb-4">
               <div>
                 <h3 className="text-base font-bold text-white flex items-center gap-2">
-                  <FolderPlus className="w-5 h-5 text-indigo-400" />
-                  <span>{t.addClassesModalTitle}</span>
+                  <FolderPlus className="w-5 h-5 text-indigo-400" /> {t.addClassesModalTitle}
                 </h3>
-                <p className="text-xs text-slate-400 mt-1">
+                <p className="text-xs text-slate-400 mt-0.5">
                   {selectedStudentForClasses.full_name} ({selectedStudentForClasses.index_number})
                 </p>
               </div>
@@ -5075,12 +5094,12 @@ export default function TeacherMasterDashboard() {
               </button>
             </div>
 
-            <p className="text-xs text-slate-400 leading-relaxed">{t.addClassesModalDesc}</p>
+            <p className="text-xs text-slate-400">{t.addClassesModalDesc}</p>
 
             <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
               {courses.map((c) => {
                 const alreadyIn = existingEnrolledIds.has(c.id);
-                const isSelected = Boolean(extraClassSelections[c.id]);
+                const isChecked = Boolean(extraClassSelections[c.id]);
                 const pType = extraClassSelections[c.id] || 'full';
 
                 return (
@@ -5088,25 +5107,23 @@ export default function TeacherMasterDashboard() {
                     key={c.id}
                     className={`p-3 rounded-2xl border flex items-center justify-between gap-3 ${
                       alreadyIn
-                        ? 'bg-slate-900/50 border-slate-800 opacity-60'
-                        : isSelected
+                        ? 'bg-slate-900/60 border-slate-800 opacity-60'
+                        : isChecked
                         ? 'bg-[#131c31] border-indigo-500/50'
                         : 'bg-[#070b14] border-slate-800'
                     }`}
                   >
-                    <label className={`flex items-center gap-2.5 min-w-0 flex-1 ${alreadyIn ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
+                    <label className={`flex items-center gap-2.5 flex-1 min-w-0 ${alreadyIn ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
                       <input
                         type="checkbox"
                         disabled={alreadyIn}
-                        checked={alreadyIn || isSelected}
+                        checked={alreadyIn || isChecked}
                         onChange={() => handleToggleExtraClass(c.id)}
-                        className="w-4 h-4 accent-indigo-500 flex-shrink-0"
+                        className="w-4 h-4 accent-indigo-500"
                       />
                       <div className="min-w-0">
                         <p className="text-xs font-bold text-white truncate">{c.title}</p>
-                        <span className="text-[10px] text-slate-400 font-mono">
-                          {c.grade} • Rs. {c.monthly_fee}/-
-                        </span>
+                        <p className="text-[10px] text-slate-400 font-mono">{c.grade} • Rs. {c.monthly_fee}</p>
                       </div>
                     </label>
 
@@ -5114,7 +5131,7 @@ export default function TeacherMasterDashboard() {
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex-shrink-0">
                         {t.alreadyEnrolledTag}
                       </span>
-                    ) : isSelected ? (
+                    ) : isChecked ? (
                       <select
                         value={pType}
                         onChange={(e) =>
@@ -5135,20 +5152,20 @@ export default function TeacherMasterDashboard() {
               })}
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-2">
+            <div className="flex items-center gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setSelectedStudentForClasses(null)}
-                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 cursor-pointer"
+                className="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 rounded-xl text-xs font-bold transition cursor-pointer"
               >
                 {t.cancel}
               </button>
               <button
                 type="submit"
-                disabled={isAssigningClasses || Object.keys(extraClassSelections).length === 0}
-                className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                disabled={isAssigningClasses}
+                className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-500 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
-                {isAssigningClasses && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {isAssigningClasses ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
                 <span>{t.saveAssignedClassesBtn}</span>
               </button>
             </div>
@@ -5156,21 +5173,17 @@ export default function TeacherMasterDashboard() {
         </div>
       )}
 
-      {/* ================= MODAL: FLEXIBLE PAYMENT & ACCESS OVERRIDE ================= */}
+      {/* ================= MODAL: FLEXIBLE PAYMENT, HALF CARD & FREE CARD CONTROL ================= */}
       {selectedStudentForAccess && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="bg-[#0c1322] border border-slate-700 rounded-3xl w-full max-w-lg p-6 md:p-7 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+          <div className="bg-[#0c1322] border border-slate-700 rounded-3xl w-full max-w-lg p-6 md:p-7 shadow-2xl space-y-5">
             <div className="flex items-start justify-between border-b border-slate-800 pb-4">
               <div>
                 <h3 className="text-base font-bold text-white flex items-center gap-2">
-                  <ShieldCheck className="w-5 h-5 text-emerald-400" />
-                  <span>{t.manageAccessTitle}</span>
+                  <ShieldCheck className="w-5 h-5 text-emerald-400" /> {t.manageAccessTitle}
                 </h3>
-                <p className="text-xs text-slate-400 mt-1">
-                  {selectedStudentForAccess.full_name} ({selectedStudentForAccess.index_number}) •{' '}
-                  {selectedCourse?.title ||
-                    courses.find((c) => String(c.id) === String(selectedStudentForAccess.targetCourseId))?.title ||
-                    'Class'}
+                <p className="text-xs text-slate-400 mt-0.5">
+                  {selectedStudentForAccess.full_name} ({selectedStudentForAccess.index_number})
                 </p>
               </div>
               <button
@@ -5181,59 +5194,53 @@ export default function TeacherMasterDashboard() {
               </button>
             </div>
 
-            {/* 1. Manual Payment Approval */}
-            <div className="p-4 rounded-2xl bg-[#131c31] border border-slate-700/60 space-y-3">
-              <div>
-                <h4 className="text-xs font-bold text-emerald-400">{t.opt1Title}</h4>
-                <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
-                  {t.opt1Desc}
-                </p>
-              </div>
-              <div className="flex flex-col sm:flex-row gap-2.5">
+            <div className="p-4 rounded-2xl bg-[#070b14] border border-slate-800 space-y-3">
+              <label className="text-xs font-bold text-emerald-400 block">
+                {t.opt1Title}
+              </label>
+              <p className="text-[11px] text-slate-400">
+                {t.opt1Desc}
+              </p>
+              <div className="flex flex-col sm:flex-row gap-2">
                 <select
                   value={manualPayMonth}
                   onChange={(e) => setManualPayMonth(e.target.value)}
-                  className="flex-1 bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500"
+                  className="flex-1 bg-[#0c1322] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500 cursor-pointer"
                 >
                   {selectableMonths.map((ym) => (
-                    <option key={ym} value={ym}>
-                      {formatMonthLabel(ym, lang)} ({ym})
-                    </option>
+                    <option key={ym} value={ym}>{formatMonthLabel(ym, lang)}</option>
                   ))}
                 </select>
                 <button
                   type="button"
                   disabled={isSavingAccessOverride}
                   onClick={handleManualMarkMonthPaid}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
                 >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>{t.markMonthPaid}</span>
+                  {t.markMonthPaid}
                 </button>
               </div>
             </div>
 
-            {/* 2 & 3. Custom Extension Date + Payment Card Category */}
             <form onSubmit={handleSaveEnrollmentAccessRules} className="space-y-4">
-              <div className="p-4 rounded-2xl bg-[#131c31] border border-slate-700/60 space-y-3">
-                <div>
-                  <h4 className="text-xs font-bold text-blue-400">{t.opt2Title}</h4>
-                  <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
-                    {t.opt2Desc}
-                  </p>
-                </div>
-
+              <div className="p-4 rounded-2xl bg-[#070b14] border border-slate-800 space-y-2.5">
+                <label className="text-xs font-bold text-blue-400 block">
+                  {t.opt2Title}
+                </label>
+                <p className="text-[11px] text-slate-400">
+                  {t.opt2Desc}
+                </p>
                 <div className="flex flex-wrap items-center gap-2">
                   <input
                     type="date"
                     value={extensionDateInput}
                     onChange={(e) => setExtensionDateInput(e.target.value)}
-                    className="flex-1 bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
+                    className="flex-1 bg-[#0c1322] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
                   />
                   <button
                     type="button"
                     onClick={() => setExtensionDateInput(`${currentMonth}-15`)}
-                    className="px-3 py-2 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 text-[11px] font-bold border border-blue-500/30 cursor-pointer"
+                    className="px-3 py-2 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/30 text-[11px] font-bold cursor-pointer"
                   >
                     {t.until15th}
                   </button>
@@ -5247,20 +5254,21 @@ export default function TeacherMasterDashboard() {
                 </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-[#131c31] border border-slate-700/60 space-y-3">
-                <div>
-                  <h4 className="text-xs font-bold text-purple-300">{t.opt3Title}</h4>
-                  <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
-                    {t.opt3Desc}
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2 bg-[#070b14] p-1.5 rounded-xl border border-slate-800">
+              <div className="p-4 rounded-2xl bg-[#070b14] border border-slate-800 space-y-2.5">
+                <p className="text-xs font-bold text-purple-300">
+                  {t.opt3Title}
+                </p>
+                <p className="text-[11px] text-slate-400">
+                  {t.opt3Desc}
+                </p>
+                <div className="grid grid-cols-3 gap-2 pt-1">
                   <button
                     type="button"
                     onClick={() => setPaymentTypeSelect('full')}
-                    className={`py-2 rounded-lg text-[11px] font-bold transition cursor-pointer ${
-                      paymentTypeSelect === 'full' ? 'bg-purple-600 text-white shadow' : 'text-slate-400 hover:text-white'
+                    className={`py-2.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                      paymentTypeSelect === 'full'
+                        ? 'bg-purple-600 text-white border-purple-500 shadow'
+                        : 'bg-[#0c1322] text-slate-400 border-slate-700 hover:text-white'
                     }`}
                   >
                     {t.payFullLabel}
@@ -5268,8 +5276,10 @@ export default function TeacherMasterDashboard() {
                   <button
                     type="button"
                     onClick={() => setPaymentTypeSelect('half')}
-                    className={`py-2 rounded-lg text-[11px] font-bold transition cursor-pointer ${
-                      paymentTypeSelect === 'half' ? 'bg-indigo-600 text-white shadow' : 'text-slate-400 hover:text-white'
+                    className={`py-2.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                      paymentTypeSelect === 'half'
+                        ? 'bg-indigo-600 text-white border-indigo-500 shadow'
+                        : 'bg-[#0c1322] text-slate-400 border-slate-700 hover:text-white'
                     }`}
                   >
                     {t.payHalfLabel}
@@ -5277,8 +5287,10 @@ export default function TeacherMasterDashboard() {
                   <button
                     type="button"
                     onClick={() => setPaymentTypeSelect('free')}
-                    className={`py-2 rounded-lg text-[11px] font-bold transition cursor-pointer ${
-                      paymentTypeSelect === 'free' ? 'bg-emerald-600 text-white shadow' : 'text-slate-400 hover:text-white'
+                    className={`py-2.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                      paymentTypeSelect === 'free'
+                        ? 'bg-emerald-600 text-white border-emerald-500 shadow'
+                        : 'bg-[#0c1322] text-slate-400 border-slate-700 hover:text-white'
                     }`}
                   >
                     {t.payFreeLabel}
@@ -5286,20 +5298,20 @@ export default function TeacherMasterDashboard() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-1">
+              <div className="flex items-center gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => setSelectedStudentForAccess(null)}
-                  className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 cursor-pointer"
+                  className="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 rounded-xl text-xs font-bold transition cursor-pointer"
                 >
                   {t.cancel}
                 </button>
                 <button
                   type="submit"
                   disabled={isSavingAccessOverride}
-                  className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="flex-1 py-2.5 bg-purple-600 hover:bg-purple-500 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
-                  {isSavingAccessOverride && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  {isSavingAccessOverride ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
                   <span>{t.saveAccessRules}</span>
                 </button>
               </div>
@@ -5308,50 +5320,49 @@ export default function TeacherMasterDashboard() {
         </div>
       )}
 
-      {/* ================= STUDENT PERFORMANCE REPORT MODAL ================= */}
+      {/* ================= STUDENT PERFORMANCE REPORT MODAL (WITH VISUAL GRAPHS, WHATSAPP & PARENT PDF) ================= */}
       {selectedStudentForReport && reportAnalytics && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4">
-          <div className="bg-[#0c1322] border border-slate-700 rounded-3xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
-            {/* Modal Header */}
-            <div className="p-6 border-b border-slate-800 flex flex-wrap items-center justify-between gap-4 bg-[#131c31]">
-              <div className="flex items-center gap-4">
-                <img
-                  src="/logo.jpg"
-                  alt="Science Hub - Jaffna"
-                  className="w-12 h-12 rounded-full object-cover bg-white p-0.5 ring-2 ring-emerald-400/50 shadow-md"
-                />
-                <div>
-                  <h3 className="text-lg font-black text-white">{selectedStudentForReport.full_name}</h3>
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400 mt-0.5 font-mono">
-                    <span>Index: <strong className="text-purple-400">{selectedStudentForReport.index_number}</strong></span>
-                    <span>•</span>
-                    <span>WhatsApp: <strong className="text-white">{selectedStudentForReport.whatsapp_number}</strong></span>
-                  </div>
-                </div>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
+          <div className="bg-[#0c1322] border border-slate-700 rounded-3xl w-full max-w-4xl max-h-[92vh] overflow-y-auto p-6 md:p-8 shadow-2xl space-y-6">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-800 pb-4">
+              <div>
+                <h2 className="text-lg font-black text-white flex items-center gap-2">
+                  <BarChart3 className="w-5 h-5 text-blue-400" />
+                  <span>{selectedStudentForReport.full_name}</span>
+                </h2>
+                <p className="text-xs text-slate-400 font-mono mt-0.5">
+                  Index: {selectedStudentForReport.index_number} • 📱 {selectedStudentForReport.whatsapp_number}
+                </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
                 <button
+                  type="button"
                   onClick={() => setShowSingleManualForm((prev) => !prev)}
-                  className="px-3.5 py-2.5 rounded-xl bg-amber-600/20 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-500/40 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl bg-amber-600/20 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-500/40 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
                 >
-                  <Plus className="w-4 h-4" />
+                  <Plus className="w-3.5 h-3.5" />
                   <span>{t.addSingleManualMarkBtn}</span>
                 </button>
+
                 <button
+                  type="button"
                   onClick={handleSendReportWhatsApp}
-                  className="px-4 py-2.5 rounded-xl bg-green-600 hover:bg-green-500 text-white font-bold text-xs flex items-center gap-2 transition shadow-lg shadow-green-600/30 cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-2 transition cursor-pointer shadow-lg shadow-emerald-600/25"
                 >
                   <Share2 className="w-4 h-4" />
                   <span>{t.sendReportWhatsApp}</span>
                 </button>
+
                 <button
+                  type="button"
                   onClick={handlePrintParentReport}
-                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-2 transition shadow-lg shadow-emerald-600/30 cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold flex items-center gap-2 transition cursor-pointer"
                 >
                   <Printer className="w-4 h-4" />
                   <span>{t.downloadPrintPdf}</span>
                 </button>
+
                 <button
                   onClick={() => setSelectedStudentForReport(null)}
                   className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition cursor-pointer"
@@ -5361,435 +5372,443 @@ export default function TeacherMasterDashboard() {
               </div>
             </div>
 
-            {/* Modal Content */}
-            <div className="p-6 overflow-y-auto space-y-6">
-              {showSingleManualForm && (
-                <form
-                  onSubmit={handleSaveSingleStudentManualExam}
-                  className="p-5 rounded-2xl bg-[#131c31] border border-emerald-500/40 space-y-4 shadow-lg"
-                >
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-bold text-emerald-400 flex items-center gap-2">
-                      <Award className="w-4 h-4" />
-                      <span>{t.singleManualExamTitle}</span>
-                    </h4>
-                    <button
-                      type="button"
-                      onClick={() => setShowSingleManualForm(false)}
-                      className="text-slate-400 hover:text-white cursor-pointer"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
+            {showSingleManualForm && (
+              <form
+                onSubmit={handleSaveSingleStudentManualExam}
+                className="p-4 rounded-2xl bg-[#131c31] border border-emerald-500/40 space-y-3"
+              >
+                <h4 className="text-xs font-bold text-emerald-400 flex items-center gap-2">
+                  <Award className="w-4 h-4" /> {t.singleManualExamTitle}
+                </h4>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                    {!selectedCourse && (
-                      <div>
-                        <label className="text-[11px] text-slate-300 font-semibold block mb-1">{t.selectClassForManualLabel}</label>
-                        <select
-                          value={singleManualCourseId}
-                          onChange={(e) => setSingleManualCourseId(e.target.value)}
-                          className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
-                          required
-                        >
-                          {courses.map((c) => (
-                            <option key={c.id} value={c.id}>{c.title}</option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-                    <div className={!selectedCourse ? 'sm:col-span-1' : 'sm:col-span-2'}>
-                      <label className="text-[11px] text-slate-300 font-semibold block mb-1">{t.manualPaperTitleLabel}</label>
-                      <input
-                        type="text"
-                        placeholder={t.manualPaperTitlePlaceholder}
-                        value={singleManualTitle}
-                        onChange={(e) => setSingleManualTitle(e.target.value)}
-                        className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500"
-                        required
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[11px] text-emerald-400 font-semibold block mb-1">{t.manualMarksCol}</label>
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          type="number"
-                          min="0"
-                          step="any"
-                          placeholder="Score"
-                          value={singleManualScore}
-                          onChange={(e) => setSingleManualScore(e.target.value)}
-                          className="w-full bg-[#070b14] border border-emerald-500/40 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none"
-                          required
-                        />
-                        <span className="text-slate-500 font-mono text-xs">/</span>
-                        <input
-                          type="number"
-                          min="1"
-                          value={singleManualTotal}
-                          onChange={(e) => setSingleManualTotal(e.target.value)}
-                          className="w-20 bg-[#070b14] border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white font-mono focus:outline-none"
-                          required
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <label className="text-[11px] text-slate-300 font-semibold block mb-1">{t.manualRemarkCol}</label>
-                      <input
-                        type="text"
-                        placeholder={t.manualRemarkPlaceholder}
-                        value={singleManualRemark}
-                        onChange={(e) => setSingleManualRemark(e.target.value)}
-                        className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setShowSingleManualForm(false)}
-                      className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer"
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                  {!selectedCourse && (
+                    <select
+                      value={singleManualCourseId}
+                      onChange={(e) => setSingleManualCourseId(e.target.value)}
+                      className="bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                      required
                     >
-                      {t.cancel}
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={isSavingSingleManual}
-                      className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                    >
-                      {isSavingSingleManual && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                      <span>{t.saveRemarkMarksBtn}</span>
-                    </button>
-                  </div>
-                </form>
-              )}
+                      {courses.map((c) => (
+                        <option key={c.id} value={c.id}>{c.title}</option>
+                      ))}
+                    </select>
+                  )}
 
-              {loadingReport ? (
-                <div className="py-12 text-center text-slate-400 text-xs flex flex-col items-center gap-2">
-                  <Loader2 className="w-6 h-6 animate-spin text-purple-500" />
-                  <p>{t.preparingReport}</p>
+                  <input
+                    type="text"
+                    placeholder={t.manualPaperTitlePlaceholder}
+                    value={singleManualTitle}
+                    onChange={(e) => setSingleManualTitle(e.target.value)}
+                    className={`bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white ${
+                      selectedCourse ? 'sm:col-span-2' : 'sm:col-span-1'
+                    }`}
+                    required
+                  />
+
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    placeholder={t.manualMarksCol}
+                    value={singleManualScore}
+                    onChange={(e) => setSingleManualScore(e.target.value)}
+                    className="bg-[#070b14] border border-emerald-500/40 rounded-xl px-3 py-2 text-xs text-white font-mono"
+                    required
+                  />
+
+                  <input
+                    type="number"
+                    min="1"
+                    placeholder={t.manualTotalMarksLabel}
+                    value={singleManualTotal}
+                    onChange={(e) => setSingleManualTotal(e.target.value)}
+                    className="bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono"
+                    required
+                  />
                 </div>
-              ) : (
-                <>
-                  {/* Top Summary Metrics */}
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className="p-5 rounded-2xl bg-[#070b14] border border-slate-800">
-                      <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">{t.examsQuizzesCard}</p>
-                      <h4 className="text-2xl font-black text-amber-400">{studentQuizResults.length}</h4>
-                    </div>
-                    <div className="p-5 rounded-2xl bg-[#070b14] border border-slate-800">
-                      <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">{t.overallAverageCard}</p>
-                      <h4 className="text-2xl font-black text-purple-400">{reportAnalytics.overallAvg}%</h4>
-                    </div>
-                    <div className="p-5 rounded-2xl bg-[#070b14] border border-slate-800">
-                      <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">{t.verifiedAttendanceCard}</p>
-                      <h4 className="text-2xl font-black text-emerald-400">{reportAnalytics.verifiedAttendanceCount} {t.daysLabel}</h4>
-                    </div>
-                  </div>
 
-                  {/* MONTH-OVER-MONTH DEVELOPMENT COMPARISON */}
-                  <div className="space-y-3">
-                    <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                      <TrendingUp className="w-4 h-4 text-emerald-400" />
-                      {t.monthlyProgressTitle} ({reportAnalytics.lastMonthLabel} vs {reportAnalytics.thisMonthLabel})
-                    </h4>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    placeholder={t.manualRemarkPlaceholder}
+                    value={singleManualRemark}
+                    onChange={(e) => setSingleManualRemark(e.target.value)}
+                    className="flex-1 bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                  />
+                  <button
+                    type="submit"
+                    disabled={isSavingSingleManual}
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    {isSavingSingleManual ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                    <span>{t.saveManualExamBtn}</span>
+                  </button>
+                </div>
+              </form>
+            )}
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="p-4 rounded-2xl bg-[#131c31] border border-slate-700/60 space-y-2.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-slate-300">{t.classAttendanceLabel}</span>
-                          {reportAnalytics.attDiff > 0 ? (
-                            <span className="text-[11px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-lg flex items-center gap-1">
-                              <TrendingUp className="w-3.5 h-3.5" /> +{reportAnalytics.attDiff} {t.daysImproved}
-                            </span>
-                          ) : reportAnalytics.attDiff < 0 ? (
-                            <span className="text-[11px] font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-lg flex items-center gap-1">
-                              <TrendingDown className="w-3.5 h-3.5" /> {reportAnalytics.attDiff} {t.daysLower}
-                            </span>
-                          ) : (
-                            <span className="text-[11px] font-bold text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded-lg flex items-center gap-1">
-                              <Minus className="w-3.5 h-3.5" /> {t.consistentLabel}
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center justify-between text-xs text-slate-400 font-mono">
-                          <span>{reportAnalytics.lastMonthLabel}: <strong className="text-white">{reportAnalytics.lastMonthAtt} {t.classesLabel}</strong></span>
-                          <span>→</span>
-                          <span>{reportAnalytics.thisMonthLabel}: <strong className="text-emerald-400">{reportAnalytics.thisMonthAtt} {t.classesLabel}</strong></span>
-                        </div>
-                      </div>
-
-                      <div className="p-4 rounded-2xl bg-[#131c31] border border-slate-700/60 space-y-2.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-slate-300">{t.examQuizAverageLabel}</span>
-                          {reportAnalytics.scoreDiff > 0 ? (
-                            <span className="text-[11px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-lg flex items-center gap-1">
-                              <TrendingUp className="w-3.5 h-3.5" /> +{reportAnalytics.scoreDiff}% {t.improvedLabel}
-                            </span>
-                          ) : reportAnalytics.scoreDiff < 0 ? (
-                            <span className="text-[11px] font-bold text-red-400 bg-red-500/10 px-2 py-0.5 rounded-lg flex items-center gap-1">
-                              <TrendingDown className="w-3.5 h-3.5" /> {reportAnalytics.scoreDiff}% {t.dropLabel}
-                            </span>
-                          ) : (
-                            <span className="text-[11px] font-bold text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded-lg flex items-center gap-1">
-                              <Minus className="w-3.5 h-3.5" /> {t.steadyLabel}
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center justify-between text-xs text-slate-400 font-mono">
-                          <span>{reportAnalytics.lastMonthLabel}: <strong className="text-white">{reportAnalytics.lastMonthAvg}% {t.avgLabel}</strong></span>
-                          <span>→</span>
-                          <span>{reportAnalytics.thisMonthLabel}: <strong className="text-purple-400">{reportAnalytics.thisMonthAvg}% {t.avgLabel}</strong></span>
-                        </div>
-                      </div>
+            {loadingReport ? (
+              <div className="py-12 text-center text-slate-400 text-xs flex flex-col items-center gap-2">
+                <Loader2 className="w-6 h-6 animate-spin text-blue-500" />
+                <span>{t.preparingReport}</span>
+              </div>
+            ) : (
+              <div className="space-y-6">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="p-4 rounded-2xl bg-[#131c31] border border-slate-700/50 flex items-center gap-3">
+                    <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-400">
+                      <Award className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <p className="text-[11px] text-slate-400">{t.examsQuizzesCard}</p>
+                      <h4 className="text-lg font-bold text-white">{studentQuizResults.length}</h4>
                     </div>
                   </div>
 
-                  {/* EXAM SCORE PROGRESSION BAR CHART */}
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                        <BarChart3 className="w-4 h-4 text-purple-400" /> {t.examScoreChartTitle}
-                      </h4>
-                      <span className="text-[10px] font-mono text-slate-500">{t.latestExams} {reportAnalytics.chronologicalQuizzes.length} {t.examsLabelShort}</span>
+                  <div className="p-4 rounded-2xl bg-[#131c31] border border-slate-700/50 flex items-center gap-3">
+                    <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-400">
+                      <TrendingUp className="w-5 h-5" />
                     </div>
-
-                    <div className="p-5 rounded-2xl bg-[#070b14] border border-slate-800">
-                      {reportAnalytics.chronologicalQuizzes.length === 0 ? (
-                        <p className="text-xs text-slate-500 text-center py-6">{t.noChartData}</p>
-                      ) : (
-                        <div className="flex items-end justify-between gap-3 h-40 pt-4">
-                          {reportAnalytics.chronologicalQuizzes.map((qItem) => {
-                            const total = Number(qItem.quizzes?.total_marks || 100);
-                            const pct = total > 0 ? Math.min(100, Math.round((Number(qItem.score || 0) / total) * 100)) : 0;
-                            const barColor =
-                              pct >= 75 ? 'bg-emerald-500' : pct >= 50 ? 'bg-purple-500' : 'bg-amber-500';
-                            return (
-                              <div key={qItem.id} className="flex-1 flex flex-col items-center gap-2 h-full justify-end">
-                                <span className="text-[10px] font-mono font-bold text-white">{pct}%</span>
-                                <div className="w-full max-w-[44px] h-24 bg-slate-800/80 rounded-lg overflow-hidden flex items-end">
-                                  <div
-                                    style={{ height: `${Math.max(4, pct)}%` }}
-                                    className={`w-full rounded-t-lg transition-all duration-500 ${barColor}`}
-                                  />
-                                </div>
-                                <span className="text-[10px] text-slate-400 truncate max-w-[75px] text-center">
-                                  {qItem.quizzes?.title || 'Exam'}
-                                </span>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                      <div className="flex items-center justify-center gap-4 mt-4 pt-3 border-t border-slate-800/80 text-[10px] text-slate-400">
-                        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-emerald-500 inline-block"></span> {t.distinctionLabel}</span>
-                        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-purple-500 inline-block"></span> {t.meritLabel}</span>
-                        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-amber-500 inline-block"></span> {t.needsFocusLabel}</span>
-                      </div>
+                    <div>
+                      <p className="text-[11px] text-slate-400">{t.overallAverageCard}</p>
+                      <h4 className="text-lg font-bold text-emerald-400">{reportAnalytics.overallAvg}%</h4>
                     </div>
                   </div>
 
-                  {/* EXAM MARKS, STUDENT ANSWERS & TEACHER REMARKS */}
-                  <div className="space-y-3">
-                    <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                      <Award className="w-4 h-4 text-amber-400" /> {t.examMarksRemarksTitle}
-                    </h4>
-                    {studentQuizResults.length === 0 ? (
-                      <p className="text-xs text-slate-500 bg-[#070b14] p-4 rounded-xl border border-slate-800">{t.noExamsAttempted}</p>
-                    ) : (
-                      <div className="space-y-3">
-                        {studentQuizResults.map((res) => {
-                          const isExpanded = expandedSubmissionId === res.id;
-                          const isManualExam = res.quizzes?.assessment_type === 'Manual Exam';
-                          const questionsForQuiz = submissionQuestionsMap[res.quiz_id] || [];
-                          const studentAnswersObj = res.answers || {};
+                  <div className="p-4 rounded-2xl bg-[#131c31] border border-slate-700/50 flex items-center gap-3">
+                    <div className="p-2.5 rounded-xl bg-blue-500/10 text-blue-400">
+                      <Calendar className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <p className="text-[11px] text-slate-400">{t.verifiedAttendanceCard}</p>
+                      <h4 className="text-lg font-bold text-white">{reportAnalytics.verifiedAttendanceCount} {t.daysLabel}</h4>
+                    </div>
+                  </div>
+                </div>
 
-                          return (
-                            <div key={res.id} className="rounded-2xl bg-[#131c31] border border-slate-700/60 overflow-hidden">
-                              <div className="p-4 flex flex-wrap items-center justify-between gap-3">
-                                <div>
-                                  <div className="flex flex-wrap items-center gap-2">
-                                    <p className="font-bold text-xs text-white">{res.quizzes?.title || 'Online Quiz'}</p>
-                                    {isManualExam && (
-                                      <span className="text-[9px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                                        {t.manualExamBadge}
-                                      </span>
-                                    )}
-                                  </div>
-                                  <p className="text-[10px] text-slate-400 mt-0.5">
-                                    {t.dateLabel}: {new Date(res.submitted_at).toLocaleString()}
-                                    {!isManualExam && typeof res.tab_switches === 'number' && ` • ${t.tabSwitches}: ${res.tab_switches}`}
-                                  </p>
-                                  {res.teacher_feedback && (
-                                    <p className="text-[11px] text-emerald-300 mt-1 flex items-center gap-1">
-                                      <MessageSquare className="w-3 h-3" /> {t.remarkLabel}: &quot;{res.teacher_feedback}&quot;
-                                    </p>
-                                  )}
-                                </div>
+                <div className="space-y-3">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                    {t.monthlyProgressTitle} ({reportAnalytics.lastMonthLabel} vs {reportAnalytics.thisMonthLabel})
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="p-4 rounded-2xl bg-[#070b14] border border-slate-800 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-slate-200">{t.classAttendanceLabel}</span>
+                        <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 ${
+                          reportAnalytics.attDiff > 0 ? 'bg-emerald-500/15 text-emerald-400' :
+                          reportAnalytics.attDiff < 0 ? 'bg-amber-500/15 text-amber-400' : 'bg-slate-800 text-slate-400'
+                        }`}>
+                          {reportAnalytics.attDiff > 0 ? <TrendingUp className="w-3 h-3" /> : reportAnalytics.attDiff < 0 ? <TrendingDown className="w-3 h-3" /> : <Minus className="w-3 h-3" />}
+                          {reportAnalytics.attDiff > 0 ? `+${reportAnalytics.attDiff} ${t.daysImproved}` : reportAnalytics.attDiff < 0 ? `${reportAnalytics.attDiff} ${t.daysLower}` : t.consistentLabel}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-3 text-xs">
+                        <div className="p-2.5 rounded-xl bg-[#0c1322] border border-slate-800">
+                          <span className="text-[10px] text-slate-500 block">{reportAnalytics.lastMonthLabel}</span>
+                          <strong className="text-slate-200 text-sm">{reportAnalytics.lastMonthAtt} {t.classesLabel}</strong>
+                        </div>
+                        <div className="p-2.5 rounded-xl bg-[#0c1322] border border-slate-800">
+                          <span className="text-[10px] text-blue-400 block">{reportAnalytics.thisMonthLabel}</span>
+                          <strong className="text-white text-sm">{reportAnalytics.thisMonthAtt} {t.classesLabel}</strong>
+                        </div>
+                      </div>
+                    </div>
 
-                                <div className="flex items-center gap-3">
-                                  <div className="text-right">
-                                    <span className="text-xs font-mono font-bold text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-lg border border-emerald-500/20">
-                                      {t.scoreLabel}: {res.score} / {res.quizzes?.total_marks || 100}
-                                    </span>
-                                  </div>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleToggleSubmissionDetails(res)}
-                                    className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-purple-600 text-xs font-bold text-slate-200 hover:text-white flex items-center gap-1.5 transition cursor-pointer"
-                                  >
-                                    <span>{isExpanded ? t.hideAnswersBtn : t.reviewRemarkBtn}</span>
-                                    {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                                  </button>
-                                </div>
-                              </div>
+                    <div className="p-4 rounded-2xl bg-[#070b14] border border-slate-800 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-slate-200">{t.examQuizAverageLabel}</span>
+                        <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 ${
+                          reportAnalytics.scoreDiff > 0 ? 'bg-emerald-500/15 text-emerald-400' :
+                          reportAnalytics.scoreDiff < 0 ? 'bg-red-500/15 text-red-400' : 'bg-slate-800 text-slate-400'
+                        }`}>
+                          {reportAnalytics.scoreDiff > 0 ? <TrendingUp className="w-3 h-3" /> : reportAnalytics.scoreDiff < 0 ? <TrendingDown className="w-3 h-3" /> : <Minus className="w-3 h-3" />}
+                          {reportAnalytics.scoreDiff > 0 ? `+${reportAnalytics.scoreDiff}% ${t.improvedLabel}` : reportAnalytics.scoreDiff < 0 ? `${reportAnalytics.scoreDiff}% ${t.dropLabel}` : t.steadyLabel}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-3 text-xs">
+                        <div className="p-2.5 rounded-xl bg-[#0c1322] border border-slate-800">
+                          <span className="text-[10px] text-slate-500 block">{reportAnalytics.lastMonthLabel}</span>
+                          <strong className="text-slate-200 text-sm">{reportAnalytics.lastMonthAvg}% {t.avgLabel}</strong>
+                        </div>
+                        <div className="p-2.5 rounded-xl bg-[#0c1322] border border-slate-800">
+                          <span className="text-[10px] text-emerald-400 block">{reportAnalytics.thisMonthLabel}</span>
+                          <strong className="text-white text-sm">{reportAnalytics.thisMonthAvg}% {t.avgLabel}</strong>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
 
-                              {isExpanded && (
-                                <div className="border-t border-slate-700/60 bg-[#070b14] p-4 space-y-4">
-                                  {!isManualExam && (
-                                    <div className="space-y-2.5">
-                                      <h5 className="text-xs font-bold text-slate-300">{t.answersBreakdown}:</h5>
-                                      {questionsForQuiz.length === 0 ? (
-                                        <p className="text-[11px] text-slate-500">{t.loadingQuestions}</p>
-                                      ) : (
-                                        questionsForQuiz.map((qItem: any, idx: number) => {
-                                          const stuAns = studentAnswersObj[qItem.id];
-                                          const isFree = qItem.question_type === 'free_answer';
+                <div className="p-5 rounded-2xl bg-[#070b14] border border-slate-800 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">{t.examScoreChartTitle}</h3>
+                    <span className="text-[10px] text-slate-500 font-mono">{t.latestExams} {reportAnalytics.chronologicalQuizzes.length} {t.examsLabelShort}</span>
+                  </div>
 
-                                          return (
-                                            <div key={qItem.id} className="p-3 rounded-xl bg-[#0c1322] border border-slate-800 space-y-1.5 text-xs">
-                                              <div className="flex items-start justify-between gap-2">
-                                                <p className="font-bold text-white">{idx + 1}. {qItem.question_text}</p>
-                                                <span className="text-[10px] font-mono text-amber-400 flex-shrink-0">{qItem.marks || 10} {t.marksShort}</span>
-                                              </div>
+                  {reportAnalytics.chronologicalQuizzes.length === 0 ? (
+                    <p className="text-xs text-slate-500 text-center py-6">{t.noChartData}</p>
+                  ) : (
+                    <div className="flex items-end gap-3 h-40 pt-4 px-2">
+                      {reportAnalytics.chronologicalQuizzes.map((item) => {
+                        const total = Number(item.quizzes?.total_marks || 100);
+                        const pct = total > 0 ? Math.min(100, Math.round((Number(item.score || 0) / total) * 100)) : 0;
+                        const barClass =
+                          pct >= 75 ? 'bg-gradient-to-t from-emerald-600 to-emerald-400' :
+                          pct >= 50 ? 'bg-gradient-to-t from-indigo-600 to-blue-400' :
+                          'bg-gradient-to-t from-amber-600 to-amber-400';
 
-                                              {isFree ? (
-                                                <div className="space-y-1 pt-1">
-                                                  <p className="text-[11px] text-cyan-300">
-                                                    <strong>{t.studentAnswerLabel}:</strong> {stuAns ? String(stuAns) : t.noAnswerSubmitted}
-                                                  </p>
-                                                  {qItem.sample_answer && (
-                                                    <p className="text-[11px] text-emerald-400">
-                                                      <strong>{t.expectedAnswerLabel}:</strong> {qItem.sample_answer}
-                                                    </p>
-                                                  )}
-                                                </div>
-                                              ) : (
-                                                <div className="space-y-1 pt-1">
-                                                  <p className={`text-[11px] ${Number(stuAns) === Number(qItem.correct_option) ? 'text-emerald-400' : 'text-red-400'}`}>
-                                                    <strong>{t.studentSelectedLabel}:</strong>{' '}
-                                                    {stuAns !== undefined && stuAns !== null && stuAns !== ''
-                                                      ? qItem.options?.[Number(stuAns)] ?? `Option ${Number(stuAns) + 1}`
-                                                      : t.timedOutUnanswered}
-                                                  </p>
-                                                  <p className="text-[11px] text-slate-400">
-                                                    <strong>{t.correctAnswerLabel}:</strong> {qItem.options?.[Number(qItem.correct_option)]}
-                                                  </p>
-                                                </div>
-                                              )}
-                                            </div>
-                                          );
-                                        })
-                                      )}
-                                    </div>
-                                  )}
-
-                                  <div className="p-4 rounded-xl bg-[#0c1322] border border-purple-500/30 space-y-3">
-                                    <h5 className="text-xs font-bold text-purple-300 flex items-center gap-1.5">
-                                      <Edit3 className="w-3.5 h-3.5" /> {t.teacherRemarkReviewTitle} {selectedStudentForReport.full_name}
-                                    </h5>
-
-                                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                                      <div className="sm:col-span-1">
-                                        <label className="text-[10px] text-slate-400 block mb-1">{t.finalMarksLabel}</label>
-                                        <input
-                                          type="number"
-                                          value={scoreInputs[res.id] ?? String(res.score ?? 0)}
-                                          onChange={(e) => setScoreInputs((prev) => ({ ...prev, [res.id]: e.target.value }))}
-                                          className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono"
-                                        />
-                                      </div>
-
-                                      <div className="sm:col-span-3">
-                                        <label className="text-[10px] text-slate-400 block mb-1">{t.teacherRemarkInputLabel}</label>
-                                        <input
-                                          type="text"
-                                          placeholder={t.teacherRemarkPlaceholder}
-                                          value={remarkInputs[res.id] ?? ''}
-                                          onChange={(e) => setRemarkInputs((prev) => ({ ...prev, [res.id]: e.target.value }))}
-                                          className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
-                                        />
-                                      </div>
-                                    </div>
-
-                                    <div className="flex justify-end">
-                                      <button
-                                        type="button"
-                                        disabled={savingFeedbackId === res.id}
-                                        onClick={() => handleSaveSubmissionFeedback(res.id)}
-                                        className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
-                                      >
-                                        {savingFeedbackId === res.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-                                        <span>{t.saveRemarkMarksBtn}</span>
-                                      </button>
-                                    </div>
-                                  </div>
-                                </div>
-                              )}
+                        return (
+                          <div key={item.id} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end min-w-0">
+                            <span className="text-[10px] font-mono font-bold text-slate-200">{pct}%</span>
+                            <div className="w-full max-w-[44px] h-24 bg-slate-900 rounded-lg border border-slate-800 flex items-end overflow-hidden">
+                              <div
+                                style={{ height: `${Math.max(4, pct)}%` }}
+                                className={`w-full rounded-t-md transition-all duration-500 ${barClass}`}
+                              ></div>
                             </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Attendance History */}
-                  <div className="space-y-3">
-                    <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                      <Calendar className="w-4 h-4 text-emerald-400" /> {t.zoomAttendanceHistory}
-                    </h4>
-                    {studentAttendanceLogs.length === 0 ? (
-                      <p className="text-xs text-slate-500 bg-[#070b14] p-4 rounded-xl border border-slate-800">{t.noAttendanceRecords}</p>
-                    ) : (
-                      <div className="space-y-2">
-                        {studentAttendanceLogs.map((att) => (
-                          <div key={att.id} className="p-3.5 rounded-xl bg-[#131c31] border border-slate-700/60 flex items-center justify-between">
-                            <div>
-                              <p className="font-bold text-xs text-white">{att.courses?.title || 'Live Class'}</p>
-                              <p className="text-[10px] text-slate-400">
-                                {new Date(att.marked_at).toLocaleString()}
-                                {att.verified_minutes || att.duration_minutes ? ` • ${att.verified_minutes || att.duration_minutes} ${t.pdfMinsUnit}` : ''}
-                              </p>
-                            </div>
-                            <span className="text-[10px] font-bold px-2.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                              {att.status}
+                            <span className="text-[9px] text-slate-400 truncate w-full text-center" title={item.quizzes?.title || 'Exam'}>
+                              {(item.quizzes?.title || 'Exam').slice(0, 10)}
                             </span>
                           </div>
-                        ))}
-                      </div>
-                    )}
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-4 text-[10px] text-slate-400 pt-1 border-t border-slate-800/80">
+                    <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-emerald-500 inline-block"></span> {t.distinctionLabel}</span>
+                    <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-indigo-500 inline-block"></span> {t.meritLabel}</span>
+                    <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-amber-500 inline-block"></span> {t.needsFocusLabel}</span>
                   </div>
-                </>
-              )}
-            </div>
+                </div>
+
+                <div className="space-y-3">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">{t.examMarksRemarksTitle}</h3>
+                  {studentQuizResults.length === 0 ? (
+                    <p className="text-xs text-slate-500 py-4 bg-[#070b14] rounded-xl text-center">{t.noExamsAttempted}</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {studentQuizResults.map((res) => {
+                        const isExpanded = expandedSubmissionId === res.id;
+                        const qList = submissionQuestionsMap[res.quiz_id] || [];
+                        const studentAnswers = res.answers || {};
+                        const isManualExam = res.quizzes?.assessment_type === 'Manual Exam';
+                        const totalMarks = res.quizzes?.total_marks || 100;
+
+                        return (
+                          <div key={res.id} className="bg-[#070b14] border border-slate-800 rounded-2xl overflow-hidden">
+                            <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                              <div className="space-y-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className={`text-[9px] font-bold uppercase px-2 py-0.5 rounded border ${
+                                    isManualExam
+                                      ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                                      : res.quizzes?.assessment_type === 'Online Exam'
+                                      ? 'bg-red-500/10 text-red-400 border-red-500/20'
+                                      : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
+                                  }`}>
+                                    {isManualExam ? t.manualExamBadge : res.quizzes?.assessment_type === 'Online Exam' ? t.strictOnlineExam : t.practiceQuiz}
+                                  </span>
+                                  <h4 className="font-bold text-xs text-white">{res.quizzes?.title || 'Online Exam'}</h4>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-3 text-[10px] text-slate-400 font-mono">
+                                  <span>{t.dateLabel}: {new Date(res.submitted_at).toLocaleDateString()}</span>
+                                  {!isManualExam && res.tab_switches > 0 && (
+                                    <span className="text-red-400 font-bold">⚠️ {t.tabSwitches}: {res.tab_switches}</span>
+                                  )}
+                                  {res.teacher_feedback && (
+                                    <span className="text-emerald-400">💬 {t.remarkLabel}: {res.teacher_feedback}</span>
+                                  )}
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-3">
+                                <div className="text-right">
+                                  <span className="text-xs font-mono font-bold text-emerald-400 block">
+                                    {res.score} / {totalMarks}
+                                  </span>
+                                  <span className="text-[10px] text-slate-500">{t.scoreLabel}</span>
+                                </div>
+
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleSubmissionDetails(res)}
+                                  className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1.5 transition cursor-pointer"
+                                >
+                                  <MessageSquare className="w-3.5 h-3.5 text-purple-400" />
+                                  <span>{isExpanded ? t.hideAnswersBtn : t.reviewRemarkBtn}</span>
+                                  {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                                </button>
+                              </div>
+                            </div>
+
+                            {isExpanded && (
+                              <div className="p-4 border-t border-slate-800 bg-[#0c1322]/60 space-y-4">
+                                {!isManualExam && (
+                                  <div className="space-y-2.5">
+                                    <h5 className="text-[11px] font-bold text-slate-300 uppercase tracking-wider">{t.answersBreakdown}</h5>
+                                    {qList.length === 0 ? (
+                                      <p className="text-xs text-slate-500">{t.loadingQuestions}</p>
+                                    ) : (
+                                      qList.map((qItem, idx) => {
+                                        const given = studentAnswers[qItem.id];
+                                        const isFree = qItem.question_type === 'free_answer';
+                                        const isCorrectMcq = !isFree && given !== undefined && Number(given) === Number(qItem.correct_option);
+
+                                        return (
+                                          <div key={qItem.id} className="p-3 rounded-xl bg-[#070b14] border border-slate-800 space-y-1.5">
+                                            <div className="flex items-start justify-between gap-2">
+                                              <p className="text-xs font-semibold text-white">
+                                                {idx + 1}. {qItem.question_text}
+                                              </p>
+                                              <span className="text-[10px] font-mono text-slate-400 flex-shrink-0">{qItem.marks || 10} {t.marksShort}</span>
+                                            </div>
+
+                                            {isFree ? (
+                                              <div className="text-xs space-y-1 pt-1">
+                                                <p className="text-slate-300">
+                                                  <strong className="text-purple-400">{t.studentAnswerLabel}:</strong> {given ? String(given) : <em className="text-slate-500">{t.noAnswerSubmitted}</em>}
+                                                </p>
+                                                {qItem.sample_answer && (
+                                                  <p className="text-slate-400">
+                                                    <strong className="text-emerald-400">{t.expectedAnswerLabel}:</strong> {qItem.sample_answer}
+                                                  </p>
+                                                )}
+                                              </div>
+                                            ) : (
+                                              <div className="text-xs space-y-1 pt-1">
+                                                <p className={isCorrectMcq ? 'text-emerald-400' : 'text-red-400'}>
+                                                  <strong>{t.studentSelectedLabel}:</strong>{' '}
+                                                  {given !== undefined && qItem.options?.[Number(given)]
+                                                    ? `${qItem.options[Number(given)]} ${isCorrectMcq ? '✓' : '✗'}`
+                                                    : t.timedOutUnanswered}
+                                                </p>
+                                                {!isCorrectMcq && (
+                                                  <p className="text-slate-400">
+                                                    <strong className="text-emerald-400">{t.correctAnswerLabel}:</strong> {qItem.options?.[Number(qItem.correct_option)]}
+                                                  </p>
+                                                )}
+                                              </div>
+                                            )}
+                                          </div>
+                                        );
+                                      })
+                                    )}
+                                  </div>
+                                )}
+
+                                <div className="p-4 rounded-2xl bg-[#131c31] border border-purple-500/30 space-y-3">
+                                  <h5 className="text-xs font-bold text-purple-300 flex items-center gap-1.5">
+                                    <Edit3 className="w-3.5 h-3.5" /> {t.teacherRemarkReviewTitle} {selectedStudentForReport.full_name}
+                                  </h5>
+
+                                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                                    <div>
+                                      <label className="text-[10px] text-slate-400 block mb-1">{t.finalMarksLabel} (/ {totalMarks})</label>
+                                      <input
+                                        type="number"
+                                        min="0"
+                                        max={totalMarks}
+                                        value={scoreInputs[res.id] ?? res.score}
+                                        onChange={(e) => setScoreInputs((prev) => ({ ...prev, [res.id]: e.target.value }))}
+                                        className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono"
+                                      />
+                                    </div>
+                                    <div className="sm:col-span-3">
+                                      <label className="text-[10px] text-slate-400 block mb-1">{t.teacherRemarkInputLabel}</label>
+                                      <input
+                                        type="text"
+                                        placeholder={t.teacherRemarkPlaceholder}
+                                        value={remarkInputs[res.id] ?? ''}
+                                        onChange={(e) => setRemarkInputs((prev) => ({ ...prev, [res.id]: e.target.value }))}
+                                        className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                                      />
+                                    </div>
+                                  </div>
+
+                                  <div className="flex justify-end">
+                                    <button
+                                      type="button"
+                                      disabled={savingFeedbackId === res.id}
+                                      onClick={() => handleSaveSubmissionFeedback(res.id)}
+                                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                                    >
+                                      {savingFeedbackId === res.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                                      <span>{t.saveRemarkMarksBtn}</span>
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">{t.zoomAttendanceHistory}</h3>
+                  {studentAttendanceLogs.length === 0 ? (
+                    <p className="text-xs text-slate-500 py-4 bg-[#070b14] rounded-xl text-center">{t.noAttendanceRecords}</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {studentAttendanceLogs.map((att) => (
+                        <div key={att.id} className="p-3 bg-[#070b14] border border-slate-800 rounded-xl flex items-center justify-between">
+                          <div>
+                            <h4 className="font-bold text-xs text-white">{att.courses?.title || 'Live Class'}</h4>
+                            <p className="text-[10px] text-slate-500 font-mono">
+                              {new Date(att.marked_at).toLocaleString()} {att.verified_minutes ? `• ${att.verified_minutes} ${t.pdfMinsUnit}` : ''}
+                            </p>
+                          </div>
+                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${
+                            att.status === 'Present'
+                              ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20'
+                              : 'text-amber-400 bg-amber-500/10 border-amber-500/20'
+                          }`}>
+                            {att.status}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
 
-      {/* ================= EDIT CLASS MODAL ================= */}
+      {/* CREATE COURSE MODAL */}
+      {showCreateModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <form onSubmit={handleCreateCourse} className="bg-[#0c1322] border border-slate-800 p-8 rounded-3xl w-full max-w-md space-y-4 shadow-2xl">
+            <h3 className="text-lg font-bold">{t.createNewClass}</h3>
+            <input type="text" placeholder={t.classNamePlaceholder} value={newTitle} onChange={(e) => setNewTitle(e.target.value)} className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-3 text-xs text-white" required />
+            <input type="text" placeholder={t.gradePlaceholder} value={newGrade} onChange={(e) => setNewGrade(e.target.value)} className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-3 text-xs text-white" required />
+            <input type="number" placeholder={t.monthlyFeePlaceholder} value={newFee} onChange={(e) => setNewFee(e.target.value)} className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-3 text-xs text-white" required />
+            <div className="flex items-center gap-2 pt-2">
+              <button type="button" onClick={() => setShowCreateModal(false)} className="flex-1 py-3 bg-slate-800 hover:bg-slate-700 rounded-xl text-xs font-bold transition cursor-pointer">{t.cancel}</button>
+              <button type="submit" disabled={isSubmittingCourse} className="flex-1 py-3 bg-purple-600 hover:bg-purple-500 rounded-xl text-xs font-bold transition cursor-pointer">{t.createClassBtn}</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* EDIT COURSE MODAL */}
       {editingCourse && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-          <form onSubmit={handleUpdateCourse} className="bg-[#0c1322] border border-slate-700 rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-4">
-            <div className="flex items-start justify-between">
-              <div>
-                <h3 className="text-lg font-bold text-white">{t.editClassTitle}</h3>
-                <p className="text-[11px] text-slate-400 mt-0.5">{editingCourse.title}</p>
-              </div>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <form onSubmit={handleUpdateCourse} className="bg-[#0c1322] border border-slate-800 p-8 rounded-3xl w-full max-w-md space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold flex items-center gap-2">
+                <Edit3 className="w-5 h-5 text-blue-400" /> {t.editClassTitle}
+              </h3>
               <button
                 type="button"
                 onClick={() => setEditingCourse(null)}
-                className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white cursor-pointer"
+                className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -5797,96 +5816,67 @@ export default function TeacherMasterDashboard() {
 
             <div className="space-y-3">
               <div>
-                <label className="text-[11px] text-slate-400 font-semibold block mb-1">{t.classNamePlaceholder}</label>
+                <label className="text-xs font-semibold text-slate-300 block mb-1">{t.classNamePlaceholder}</label>
                 <input
-                  type="text" value={editTitle} onChange={(e) => setEditTitle(e.target.value)}
-                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-blue-500" required
+                  type="text"
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-3 text-xs text-white focus:outline-none focus:border-blue-500"
+                  required
                 />
               </div>
 
               <div>
-                <label className="text-[11px] text-slate-400 font-semibold block mb-1">{t.gradePlaceholder}</label>
+                <label className="text-xs font-semibold text-slate-300 block mb-1">{t.gradePlaceholder}</label>
                 <input
-                  type="text" value={editGrade} onChange={(e) => setEditGrade(e.target.value)}
-                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-blue-500" required
+                  type="text"
+                  value={editGrade}
+                  onChange={(e) => setEditGrade(e.target.value)}
+                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-3 text-xs text-white focus:outline-none focus:border-blue-500"
+                  required
                 />
               </div>
 
               <div>
-                <label className="text-[11px] text-slate-400 font-semibold block mb-1">{t.classTypeLabel}</label>
-                <select
+                <label className="text-xs font-semibold text-slate-300 block mb-1">{t.classTypeLabel}</label>
+                <input
+                  type="text"
                   value={editType}
                   onChange={(e) => setEditType(e.target.value)}
-                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-blue-500"
-                >
-                  <option value="Theory">Theory</option>
-                  <option value="Revision">Revision</option>
-                  <option value="Paper Class">Paper Class</option>
-                  <option value="Practical">Practical</option>
-                </select>
+                  placeholder="Theory / Revision / Paper"
+                  className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-3 text-xs text-white focus:outline-none focus:border-blue-500"
+                  required
+                />
               </div>
 
               <div>
-                <label className="text-[11px] text-emerald-400 font-bold block mb-1">{t.monthlyFeePlaceholder}</label>
+                <label className="text-xs font-semibold text-emerald-400 block mb-1">{t.monthlyFeePlaceholder}</label>
                 <input
-                  type="number" min="0" value={editFee} onChange={(e) => setEditFee(e.target.value)}
-                  className="w-full bg-[#070b14] border border-emerald-500/40 rounded-xl px-4 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-emerald-500" required
+                  type="number"
+                  min="0"
+                  value={editFee}
+                  onChange={(e) => setEditFee(e.target.value)}
+                  className="w-full bg-[#070b14] border border-emerald-500/40 rounded-xl px-4 py-3 text-xs text-white font-mono focus:outline-none focus:border-emerald-500"
+                  required
                 />
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-2">
+            <div className="flex items-center gap-2 pt-2">
               <button
-                type="button" onClick={() => setEditingCourse(null)}
-                className="px-4 py-2 text-xs font-bold text-slate-400 hover:text-white cursor-pointer"
+                type="button"
+                onClick={() => setEditingCourse(null)}
+                className="flex-1 py-3 bg-slate-800 hover:bg-slate-700 rounded-xl text-xs font-bold transition cursor-pointer"
               >
                 {t.cancel}
               </button>
               <button
-                type="submit" disabled={isUpdatingCourse}
-                className="px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs rounded-xl transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                type="submit"
+                disabled={isUpdatingCourse}
+                className="flex-1 py-3 bg-blue-600 hover:bg-blue-500 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
-                {isUpdatingCourse && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {isUpdatingCourse ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
                 <span>{t.saveClassChangesBtn}</span>
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* Create Class Modal */}
-      {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-          <form onSubmit={handleCreateCourse} className="bg-[#0c1322] border border-slate-700 rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-4">
-            <h3 className="text-lg font-bold text-white">{t.createNewClass}</h3>
-            <div className="space-y-3">
-              <input
-                type="text" placeholder={t.classNamePlaceholder} value={newTitle} onChange={(e) => setNewTitle(e.target.value)}
-                className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
-              />
-              <input
-                type="text" placeholder={t.gradePlaceholder} value={newGrade} onChange={(e) => setNewGrade(e.target.value)}
-                className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
-              />
-              <select
-                value={newType}
-                onChange={(e) => setNewType(e.target.value)}
-                className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
-              >
-                <option value="Theory">Theory</option>
-                <option value="Revision">Revision</option>
-                <option value="Paper Class">Paper Class</option>
-                <option value="Practical">Practical</option>
-              </select>
-              <input
-                type="number" placeholder={t.monthlyFeePlaceholder} value={newFee} onChange={(e) => setNewFee(e.target.value)}
-                className="w-full bg-[#070b14] border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white" required
-              />
-            </div>
-            <div className="flex items-center justify-end gap-3 pt-2">
-              <button type="button" onClick={() => setShowCreateModal(false)} className="px-4 py-2 text-xs font-bold text-slate-400 hover:text-white cursor-pointer">{t.cancel}</button>
-              <button type="submit" disabled={isSubmittingCourse} className="px-5 py-2.5 bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs rounded-xl transition cursor-pointer">
-                {t.createClassBtn}
               </button>
             </div>
           </form>

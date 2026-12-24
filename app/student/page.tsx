@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
+import PdfExamsStudentTab from '@/components/PdfExamsStudentTab';
 import { 
   Video, BookOpen, Clock, Calendar,
   HelpCircle, CheckCircle2, XCircle, Award, 
@@ -223,6 +224,7 @@ const STUDENT_UI_TEXT = {
 
     // Structured & Essay Papers
     structuredPapersTitle: 'Structured & Essay Papers',
+    liveTimedPdfExamsTitle: 'Live Timed PDF Exams & Assignments',
     noStructuredPapers: 'No structured or essay papers assigned yet.',
     downloadPaperBtn: 'Download Paper',
     uploadAnswerSheetBtn: 'Upload Answer Sheet',
@@ -383,6 +385,7 @@ const STUDENT_UI_TEXT = {
 
     // Structured & Essay Papers
     structuredPapersTitle: 'கட்டமைப்பு & கட்டுரை வினாத்தாள்கள்',
+    liveTimedPdfExamsTitle: 'நேரலை PDF பரீட்சைகள் & ஒப்படைகள்',
     noStructuredPapers: 'இதுவரை கட்டமைப்பு அல்லது கட்டுரை வினாத்தாள்கள் எதுவும் வழங்கப்படவில்லை.',
     downloadPaperBtn: 'வினாத்தாளைப் பதிவிறக்கு',
     uploadAnswerSheetBtn: 'விடைத்தாளைப் பதிவேற்று',
@@ -2130,6 +2133,30 @@ export default function StudentPortal() {
                   <Clock className="w-4 h-4 animate-pulse" />
                   {t.verifyingAttendanceBadge(verifiedStayMinutes, minRequiredMinutes)}
                 </div>
+              )}
+            </div>
+
+            {/* LIVE TIMED PDF EXAMS & ASSIGNMENTS (PLUGGED-IN MODULE) */}
+            <div className="bg-[#0c1322] border border-slate-800/80 p-6 rounded-3xl space-y-5 shadow-xl">
+              <div className="flex items-center justify-between gap-4">
+                <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                  <ShieldAlert className="w-5 h-5 text-red-400" />
+                  <span>{t.liveTimedPdfExamsTitle}</span>
+                </h2>
+              </div>
+
+              {!isUnlocked ? (
+                <div className="p-6 rounded-2xl bg-[#070b14] border border-slate-800/80 text-center flex flex-col items-center gap-2">
+                  <Lock className="w-6 h-6 text-amber-400" />
+                  <p className="text-xs text-slate-400 font-semibold">{t.lockedPaymentRequired}</p>
+                </div>
+              ) : (
+                studentInfo && (
+                  <PdfExamsStudentTab
+                    courseId={currentCourse.id}
+                    studentId={studentInfo.id}
+                  />
+                )
               )}
             </div>
 
