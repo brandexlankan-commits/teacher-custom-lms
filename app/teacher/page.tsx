@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import PhysicalClassTab from '@/components/PhysicalClassTab';
 import PdfExamsTeacherTab from '@/components/PdfExamsTeacherTab';
+import TeacherEssayPapers from '@/components/TeacherEssayPapers';
 import { 
   Users, BookOpen, Video, HelpCircle, Plus, 
   Settings, CheckCircle2, ExternalLink, 
@@ -105,6 +106,7 @@ const UI_TEXT = {
     tabContent: 'Tutes & Notes',
     tabQuizzes: 'Exams & Quizzes',
     tabPdfExams: 'Live PDF Exams',
+    tabEssayPapers: 'Structured & Essay Papers',
 
     // Tab 1: Zoom
     createZoomMeetingTitle: 'Schedule Protected Zoom Class',
@@ -451,6 +453,7 @@ const UI_TEXT = {
     tabContent: 'பயிற்சித் தாள்கள் & குறிப்புகள்',
     tabQuizzes: 'பரீட்சைகள் & வினாவிடைகள்',
     tabPdfExams: 'நேரலை PDF பரீட்சைகள்',
+    tabEssayPapers: 'கட்டமைப்பு மற்றும் கட்டுரை வினாத்தாள்கள்',
 
     // Tab 1: Zoom
     createZoomMeetingTitle: 'பாதுகாக்கப்பட்ட Zoom வகுப்பைத் திட்டமிடு',
@@ -854,7 +857,7 @@ export default function TeacherMasterDashboard() {
 
   // Selected Course Management State
   const [selectedCourse, setSelectedCourse] = useState<any | null>(null);
-  const [activeTab, setActiveTab] = useState<'zoom' | 'physical' | 'students' | 'recordings' | 'content' | 'quizzes' | 'pdf_exams'>('zoom');
+  const [activeTab, setActiveTab] = useState<'zoom' | 'physical' | 'students' | 'recordings' | 'content' | 'quizzes' | 'pdf_exams' | 'essay_papers'>('zoom');
 
   // Bank Slip Status Filter Tab ('Pending' | 'Approved' | 'Rejected' | 'All')
   const [slipFilterTab, setSlipFilterTab] = useState<'Pending' | 'Approved' | 'Rejected' | 'All'>('Pending');
@@ -3688,6 +3691,19 @@ export default function TeacherMasterDashboard() {
               >
                 <FileText className="w-4 h-4" /> {t.tabPdfExams}
               </button>
+
+              {/* NEW: SECURE STRUCTURED & ESSAY PAPERS TAB */}
+              <button
+                type="button"
+                onClick={() => setActiveTab('essay_papers')}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer whitespace-nowrap ${
+                  activeTab === 'essay_papers'
+                    ? 'bg-purple-600 text-white shadow-lg shadow-purple-600/30'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <FileText className="w-4 h-4" /> {t.tabEssayPapers}
+              </button>
             </div>
 
             {/* TAB 1: ZOOM (MULTIPLE SCHEDULES + DELETE OPTION) */}
@@ -4897,6 +4913,15 @@ export default function TeacherMasterDashboard() {
               <PdfExamsTeacherTab
                 course={selectedCourse}
                 students={students}
+              />
+            )}
+
+
+            {/* NEW: STRUCTURED ESSAY / ASSIGNMENT MANAGEMENT */}
+            {activeTab === 'essay_papers' && selectedCourse && (
+              <TeacherEssayPapers
+                courseId={selectedCourse.id}
+                courseTitle={selectedCourse.title || 'Online Class'}
               />
             )}
 
