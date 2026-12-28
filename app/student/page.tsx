@@ -879,10 +879,14 @@ export default function StudentPortal() {
       console.error('Student enrollments fetch error:', enrErr.message);
     }
 
+    // Explicitly inactive class memberships must not appear in the Student Dashboard.
+    // Legacy rows with NULL is_active remain active for backward compatibility.
+    const activeEnrollments = (rawEnrollments || []).filter((e: any) => e.is_active !== false);
+
     let validEnrollments: Enrollment[] = [];
-    if (rawEnrollments && rawEnrollments.length > 0) {
+    if (activeEnrollments.length > 0) {
       const uniqueByCourseId = new Map<string, any>();
-      rawEnrollments.forEach((e: any) => {
+      activeEnrollments.forEach((e: any) => {
         if (e.course_id && !uniqueByCourseId.has(String(e.course_id))) {
           uniqueByCourseId.set(String(e.course_id), e);
         }

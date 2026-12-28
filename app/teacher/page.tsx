@@ -173,12 +173,15 @@ const UI_TEXT = {
     btnReport: 'Report',
     btnLogin: 'WhatsApp',
     btnUnlock: 'Unlock',
-    addClassesModalTitle: 'Assign Additional Classes',
-    addClassesModalDesc: 'Select extra classes for this student and choose their payment card type for each class.',
+    addClassesModalTitle: 'Manage Student Classes',
+    addClassesModalDesc: 'Select additional classes to add. Untick or use Remove to deactivate a class already assigned. Existing payment and attendance history will be kept.',
     alreadyEnrolledTag: 'Already Enrolled',
-    saveAssignedClassesBtn: 'Assign Selected Classes',
+    removeClassBtn: 'Remove',
+    removeClassConfirm: (studentName: string, courseTitle: string) => `Remove ${studentName} from \"${courseTitle}\"? Access to this class will be deactivated. Payment, attendance and quiz history will be kept.`,
+    classRemovedAlert: 'Student removed from this class. Existing records have been kept.',
+    saveAssignedClassesBtn: 'Save Class Changes',
     noNewClassesSelectedAlert: 'Please select at least one new class to assign.',
-    classesAssignedAlert: 'Additional classes assigned successfully!',
+    classesAssignedAlert: 'Class changes saved successfully!',
     deviceUnlockedAlert: 'Device unlocked successfully! The student can now log in from a new device.',
     slipsSectionTitle: 'Student Bank Slips & Payment Status',
     slipsSectionDesc: 'Review student bank slips by billing month and approve or reject payments.',
@@ -520,12 +523,15 @@ const UI_TEXT = {
     btnReport: 'அறிக்கை',
     btnLogin: 'WhatsApp',
     btnUnlock: 'பூட்டு நீக்கு',
-    addClassesModalTitle: 'கூடுதல் வகுப்புகளை இணை',
-    addClassesModalDesc: 'இந்த மாணவருக்குப் புதிய வகுப்புகளையும் அவற்றின் கட்டண வகையையும் தேர்ந்தெடுக்கவும்.',
+    addClassesModalTitle: 'மாணவர் வகுப்புகளை நிர்வகி',
+    addClassesModalDesc: 'புதிய வகுப்புகளைச் சேர்க்கவும். ஏற்கனவே இணைக்கப்பட்ட வகுப்பைத் தேர்வுநீக்கி அல்லது Remove அழுத்தி செயலிழக்கச் செய்யலாம். பழைய கட்டணம் மற்றும் வருகைப் பதிவுகள் பாதுகாக்கப்படும்.',
     alreadyEnrolledTag: 'ஏற்கனவே இணைந்துள்ளார்',
-    saveAssignedClassesBtn: 'தேர்ந்தெடுத்த வகுப்புகளைச் சேர்',
+    removeClassBtn: 'நீக்கு',
+    removeClassConfirm: (studentName: string, courseTitle: string) => `${studentName} மாணவரை \"${courseTitle}\" வகுப்பிலிருந்து நீக்க விரும்புகிறீர்களா? வகுப்பு அணுகல் செயலிழக்கப்படும். பழைய கட்டணம், வருகை மற்றும் வினாடி வினா பதிவுகள் பாதுகாக்கப்படும்.`,
+    classRemovedAlert: 'மாணவர் இந்த வகுப்பிலிருந்து வெற்றிகரமாக நீக்கப்பட்டார். பழைய பதிவுகள் பாதுகாக்கப்பட்டுள்ளன.',
+    saveAssignedClassesBtn: 'வகுப்பு மாற்றங்களைச் சேமி',
     noNewClassesSelectedAlert: 'தயவுசெய்து குறைந்தது ஒரு புதிய வகுப்பையாவது தேர்ந்தெடுக்கவும்.',
-    classesAssignedAlert: 'கூடுதல் வகுப்புகள் வெற்றிகரமாக இணைக்கப்பட்டன!',
+    classesAssignedAlert: 'வகுப்பு மாற்றங்கள் வெற்றிகரமாகச் சேமிக்கப்பட்டன!',
     deviceUnlockedAlert: 'சாதனப் பூட்டு வெற்றிகரமாக நீக்கப்பட்டது! மாணவர் இப்போது புதிய சாதனத்திலிருந்து உள்நுழையலாம்.',
     slipsSectionTitle: 'மாணவர் வங்கிப் பற்றுச்சீட்டுகள் & கட்டண நிலை',
     slipsSectionDesc: 'மாதாந்தக் கட்டணப் பற்றுச்சீட்டுகளைப் பரிசீலித்து அனுமதிக்கவும் அல்லது நிராகரிக்கவும்.',
@@ -874,6 +880,7 @@ export default function TeacherMasterDashboard() {
   const [existingEnrolledIds, setExistingEnrolledIds] = useState<Set<string>>(new Set());
   const [extraClassSelections, setExtraClassSelections] = useState<Record<string, PaymentType>>({});
   const [isAssigningClasses, setIsAssigningClasses] = useState(false);
+  const [isRemovingClassId, setIsRemovingClassId] = useState<string | null>(null);
 
   // Student Performance Report Modal States
   const [selectedStudentForReport, setSelectedStudentForReport] = useState<any | null>(null);
@@ -1123,6 +1130,7 @@ export default function TeacherMasterDashboard() {
     if (allStus) {
       const enrByStudent = new Map<string, any[]>();
       (allEnrs || []).forEach((e: any) => {
+        if (e.is_active === false) return;
         const list = enrByStudent.get(String(e.student_id)) || [];
         list.push({
           ...e,
@@ -1152,8 +1160,10 @@ export default function TeacherMasterDashboard() {
       supabase.from('slips').select('*').eq('course_id', courseId)
     ]);
 
-    if (rawEnr && rawEnr.length > 0) {
-      const studentIds = rawEnr.map((e: any) => e.student_id).filter(Boolean);
+    const activeRawEnr = (rawEnr || []).filter((e: any) => e.is_active !== false);
+
+    if (activeRawEnr.length > 0) {
+      const studentIds = activeRawEnr.map((e: any) => e.student_id).filter(Boolean);
       const { data: stuRows } = await supabase.from('students').select('*').in('id', studentIds);
       const stuMap = new Map((stuRows || []).map((s: any) => [s.id, s]));
 
@@ -1163,7 +1173,7 @@ export default function TeacherMasterDashboard() {
           .map((s: any) => s.student_id)
       );
 
-      const merged = rawEnr
+      const merged = activeRawEnr
         .map((e: any) => {
           const stu = stuMap.get(e.student_id);
           if (!stu) return null;
@@ -1356,8 +1366,10 @@ export default function TeacherMasterDashboard() {
       console.error('Enrollments fetch error:', rawEnrErr.message);
     }
 
-    if (rawEnr && rawEnr.length > 0) {
-      const studentIds = rawEnr.map((e: any) => e.student_id).filter(Boolean);
+    const activeRawEnr = (rawEnr || []).filter((e: any) => e.is_active !== false);
+
+    if (activeRawEnr.length > 0) {
+      const studentIds = activeRawEnr.map((e: any) => e.student_id).filter(Boolean);
       const { data: stuRows } = await supabase
         .from('students')
         .select('*')
@@ -1371,7 +1383,7 @@ export default function TeacherMasterDashboard() {
           .map((s: any) => s.student_id)
       );
 
-      const mergedStudents = rawEnr
+      const mergedStudents = activeRawEnr
         .map((e: any) => {
           const stu = stuMap.get(e.student_id);
           if (!stu) return null;
@@ -1517,13 +1529,25 @@ export default function TeacherMasterDashboard() {
   const handleOpenAssignClassesModal = async (student: any) => {
     setSelectedStudentForClasses(student);
     setExtraClassSelections({});
+    setIsRemovingClassId(null);
 
-    const { data: currentEnrs } = await supabase
+    const { data: currentEnrs, error } = await supabase
       .from('enrollments')
-      .select('course_id')
+      .select('course_id, is_active')
       .eq('student_id', student.id);
 
-    const enrolledSet = new Set<string>((currentEnrs || []).map((row: any) => row.course_id));
+    if (error) {
+      alert('Unable to load the student class list: ' + error.message);
+      setSelectedStudentForClasses(null);
+      return;
+    }
+
+    // Legacy rows with NULL is_active remain active; only explicit false is inactive.
+    const enrolledSet = new Set<string>(
+      (currentEnrs || [])
+        .filter((row: any) => row.is_active !== false)
+        .map((row: any) => String(row.course_id))
+    );
     setExistingEnrolledIds(enrolledSet);
   };
 
@@ -1540,39 +1564,112 @@ export default function TeacherMasterDashboard() {
     });
   };
 
+  const handleRemoveAssignedClass = async (courseId: string, courseTitle: string) => {
+    if (!selectedStudentForClasses || isAssigningClasses) return;
+
+    const confirmMsg = t.removeClassConfirm(selectedStudentForClasses.full_name, courseTitle);
+    if (!confirm(confirmMsg)) return;
+
+    setIsAssigningClasses(true);
+    setIsRemovingClassId(courseId);
+    try {
+      // Soft-remove the student's class membership. Payment and learning history stay in the database.
+      const { data: updatedRows, error } = await supabase
+        .from('enrollments')
+        .update({ is_active: false })
+        .eq('student_id', selectedStudentForClasses.id)
+        .eq('course_id', courseId)
+        .select('course_id');
+
+      if (error) throw new Error(error.message);
+      if (!updatedRows || updatedRows.length === 0) {
+        throw new Error('The class enrollment could not be found. Please refresh and try again.');
+      }
+
+      setExistingEnrolledIds((prev) => {
+        const next = new Set(prev);
+        next.delete(courseId);
+        return next;
+      });
+
+      setExtraClassSelections((prev) => {
+        const next = { ...prev };
+        delete next[courseId];
+        return next;
+      });
+
+      if (selectedCourse) await loadCourseDetails(selectedCourse.id);
+      if (mainView === 'student_management') await loadGlobalStudentsDirectory();
+      if (selectedPhysicalCourseId) await loadPhysicalClassStudents(selectedPhysicalCourseId);
+
+      alert(t.classRemovedAlert);
+    } catch (err: any) {
+      alert('Error removing class: ' + (err?.message || 'Please try again.'));
+    } finally {
+      setIsRemovingClassId(null);
+      setIsAssigningClasses(false);
+    }
+  };
+
   const handleSaveAssignedClasses = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedStudentForClasses) return;
 
     const selectedEntries = Object.entries(extraClassSelections);
     if (selectedEntries.length === 0) {
-      alert(t.noNewClassesSelectedAlert);
+      // Removing an existing class is saved immediately; nothing else needs saving.
+      setSelectedStudentForClasses(null);
       return;
     }
 
     setIsAssigningClasses(true);
     try {
-      const rows = selectedEntries.map(([courseId, pType]) => ({
-        student_id: selectedStudentForClasses.id,
-        course_id: courseId,
-        is_active: true,
-        payment_type: pType,
-        is_free_card: pType === 'free'
-      }));
+      const { data: existingRows, error: existingError } = await supabase
+        .from('enrollments')
+        .select('course_id, is_active')
+        .eq('student_id', selectedStudentForClasses.id);
 
-      const { error } = await supabase.from('enrollments').insert(rows);
-      if (error) throw new Error(error.message);
+      if (existingError) throw new Error(existingError.message);
 
-      if (selectedCourse) {
-        await loadCourseDetails(selectedCourse.id);
+      const existingByCourse = new Map<string, any>();
+      (existingRows || []).forEach((row: any) => {
+        existingByCourse.set(String(row.course_id), row);
+      });
+
+      for (const [courseId, pType] of selectedEntries) {
+        const existing = existingByCourse.get(String(courseId));
+        const enrollmentValues = {
+          is_active: true,
+          payment_type: pType,
+          is_free_card: pType === 'free'
+        };
+
+        if (existing) {
+          // Reactivate an earlier removed enrollment instead of inserting a duplicate row.
+          const { error } = await supabase
+            .from('enrollments')
+            .update(enrollmentValues)
+            .eq('student_id', selectedStudentForClasses.id)
+            .eq('course_id', courseId);
+          if (error) throw new Error(error.message);
+        } else {
+          const { error } = await supabase.from('enrollments').insert({
+            student_id: selectedStudentForClasses.id,
+            course_id: courseId,
+            ...enrollmentValues
+          });
+          if (error) throw new Error(error.message);
+        }
       }
-      if (mainView === 'student_management') {
-        await loadGlobalStudentsDirectory();
-      }
+
+      if (selectedCourse) await loadCourseDetails(selectedCourse.id);
+      if (mainView === 'student_management') await loadGlobalStudentsDirectory();
+      if (selectedPhysicalCourseId) await loadPhysicalClassStudents(selectedPhysicalCourseId);
+
       setSelectedStudentForClasses(null);
       alert(t.classesAssignedAlert);
     } catch (err: any) {
-      alert('Error assigning classes: ' + err.message);
+      alert('Error saving class changes: ' + (err?.message || 'Please try again.'));
     } finally {
       setIsAssigningClasses(false);
     }
@@ -2404,7 +2501,7 @@ export default function TeacherMasterDashboard() {
     e.preventDefault();
     if (!studentName.trim()) return;
 
-    const chosenClassEntries = Object.entries(enrollClassSelections);
+    const chosenClassEntries = Object.entries(enrollClassSelections) as [string, PaymentType][];
     const targetEnrollments: [string, PaymentType][] =
       chosenClassEntries.length > 0
         ? chosenClassEntries
@@ -5138,13 +5235,18 @@ export default function TeacherMasterDashboard() {
                         : 'bg-[#070b14] border-slate-800'
                     }`}
                   >
-                    <label className={`flex items-center gap-2.5 flex-1 min-w-0 ${alreadyIn ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
+                    <label className="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer">
                       <input
                         type="checkbox"
-                        disabled={alreadyIn}
+                        disabled={isAssigningClasses}
                         checked={alreadyIn || isChecked}
-                        onChange={() => handleToggleExtraClass(c.id)}
+                        onChange={() =>
+                          alreadyIn
+                            ? handleRemoveAssignedClass(c.id, c.title)
+                            : handleToggleExtraClass(c.id)
+                        }
                         className="w-4 h-4 accent-indigo-500"
+                        title={alreadyIn ? t.removeClassBtn : undefined}
                       />
                       <div className="min-w-0">
                         <p className="text-xs font-bold text-white truncate">{c.title}</p>
@@ -5153,9 +5255,24 @@ export default function TeacherMasterDashboard() {
                     </label>
 
                     {alreadyIn ? (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex-shrink-0">
-                        {t.alreadyEnrolledTag}
-                      </span>
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                          {t.alreadyEnrolledTag}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={isAssigningClasses}
+                          onClick={() => handleRemoveAssignedClass(c.id, c.title)}
+                          className="px-2 py-1 rounded-lg bg-red-500/10 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/20 text-[10px] font-bold flex items-center gap-1 transition cursor-pointer disabled:opacity-50"
+                        >
+                          {isRemovingClassId === c.id ? (
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                          ) : (
+                            <Trash2 className="w-3 h-3" />
+                          )}
+                          {t.removeClassBtn}
+                        </button>
+                      </div>
                     ) : isChecked ? (
                       <select
                         value={pType}
