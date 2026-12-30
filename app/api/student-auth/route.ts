@@ -17,6 +17,7 @@ function parseStoredDeviceRecord(rawDeviceId: string | null | undefined): {
   }
 
   const parts = String(rawDeviceId).split('|');
+
   if (parts.length >= 2) {
     return {
       token: parts[0]?.trim() || '',
@@ -59,27 +60,69 @@ export async function POST(req: Request) {
       .replace(/\|/g, '-')
       .trim();
 
-    // Build unified composite session record (fits existing device_id text column)
+    // Build unified composite session record
     const newCompositeDeviceId = cleanHwSig
       ? `${cleanToken}|${cleanHwSig}|${cleanLabel}`
       : cleanToken;
 
-    // 1. Safe parameterized lookup
-    let { data: stu } = await supabase
+    // 1. Safe lookup. Never choose an arbitrary account when duplicate
+    // Index Numbers or shared WhatsApp numbers make the identifier ambiguous.
+
+    if (cleanIdentifier.includes('%') || cleanIdentifier.includes('_')) {
+      return NextResponse.json(
+        { error: 'Invalid characters in Index/WhatsApp Number.' },
+        { status: 400 }
+      );
+    }
+
+    const { data: indexMatches, error: indexLookupError } = await supabase
       .from('students')
       .select('*')
       .ilike('index_number', cleanIdentifier)
-      .limit(1)
-      .maybeSingle();
+      .limit(2);
+
+    if (indexLookupError) {
+      return NextResponse.json(
+        { error: 'Unable to verify the student account. Please try again.' },
+        { status: 500 }
+      );
+    }
+
+    if ((indexMatches || []).length > 1) {
+      return NextResponse.json(
+        {
+          error: 'Multiple student accounts use this Index Number. Please contact your teacher to correct the duplicate Index Numbers.'
+        },
+        { status: 409 }
+      );
+    }
+
+    let stu = indexMatches?.[0] || null;
 
     if (!stu) {
-      const { data: stuByPhone } = await supabase
+      const { data: phoneMatches, error: phoneLookupError } = await supabase
         .from('students')
         .select('*')
         .eq('whatsapp_number', cleanIdentifier)
-        .limit(1)
-        .maybeSingle();
-      stu = stuByPhone;
+        .limit(2);
+
+      if (phoneLookupError) {
+        return NextResponse.json(
+          { error: 'Unable to verify the student account. Please try again.' },
+          { status: 500 }
+        );
+      }
+
+      if ((phoneMatches || []).length > 1) {
+        return NextResponse.json(
+          {
+            error: 'This WhatsApp number is linked to more than one student. Please log in using your unique Index Number.'
+          },
+          { status: 409 }
+        );
+      }
+
+      stu = phoneMatches?.[0] || null;
     }
 
     if (!stu) {
@@ -91,6 +134,7 @@ export async function POST(req: Request) {
 
     // 2. Verify Password
     const validPassword = stu.password || stu.whatsapp_number || '123456';
+
     if (cleanPassword !== validPassword) {
       return NextResponse.json(
         { error: 'Incorrect Password.' },
@@ -98,7 +142,7 @@ export async function POST(req: Request) {
       );
     }
 
-    // 3. Enforce Single Active Session (Hardware lock removed; must logout before logging in elsewhere)
+    // 3. Enforce Single Active Session
     let finalDeviceIdToReturn = newCompositeDeviceId;
 
     if (!stu.device_id) {
@@ -114,17 +158,19 @@ export async function POST(req: Request) {
           { status: 500 }
         );
       }
+
       finalDeviceIdToReturn = newCompositeDeviceId;
     } else {
       const stored = parseStoredDeviceRecord(stu.device_id);
 
       // Only allow if exact same browser session token matches
-      const isTokenMatch = stored.token !== '' && stored.token === cleanToken;
+      const isTokenMatch =
+        stored.token !== '' && stored.token === cleanToken;
 
       if (isTokenMatch) {
         finalDeviceIdToReturn = stu.device_id;
       } else {
-        // Active session exists on another device or browser -> Block login until logged out
+        // Active session exists on another device or browser
         return NextResponse.json(
           {
             error: `⚠️ Already Logged In: Your account currently has an active session on (${stored.label}). Please log out from that device/browser first, or contact your teacher to unlock it.`
@@ -145,6 +191,7 @@ export async function POST(req: Request) {
         device_id: finalDeviceIdToReturn
       }
     });
+
   } catch (err: any) {
     return NextResponse.json(
       { error: 'Authentication Error: ' + err.message },

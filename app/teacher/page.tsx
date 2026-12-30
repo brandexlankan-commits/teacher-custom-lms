@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import PhysicalClassTab from '@/components/PhysicalClassTab';
@@ -863,6 +863,8 @@ export default function TeacherMasterDashboard() {
 
   // Selected Course Management State
   const [selectedCourse, setSelectedCourse] = useState<any | null>(null);
+  // Prevent an older class request from overwriting the roster after switching classes.
+  const courseDetailsLoadRequestRef = useRef(0);
   const [activeTab, setActiveTab] = useState<'zoom' | 'physical' | 'students' | 'recordings' | 'content' | 'quizzes' | 'pdf_exams' | 'essay_papers'>('zoom');
 
   // Bank Slip Status Filter Tab ('Pending' | 'Approved' | 'Rejected' | 'All')
@@ -978,16 +980,31 @@ export default function TeacherMasterDashboard() {
   const [singleManualRemark, setSingleManualRemark] = useState('');
   const [isSavingSingleManual, setIsSavingSingleManual] = useState(false);
 
-  const formatSriLankaWhatsAppUrl = (phone: string, text: string) => {
-    let digits = (phone || '').replace(/\D/g, '');
-    if (digits.startsWith('0')) {
-      digits = '94' + digits.slice(1);
-    } else if (digits.length === 9 && digits.startsWith('7')) {
-      digits = '94' + digits;
+  const normalizeSriLankaWhatsAppNumber = (phone: string): string | null => {
+    let digits = String(phone || '').replace(/\D/g, '');
+
+    // Accept 0771234567, 771234567, +94771234567, and 0094771234567.
+    if (digits.startsWith('00')) digits = digits.slice(2);
+    if (digits.startsWith('0') && digits.length === 10) {
+      digits = `94${digits.slice(1)}`;
+    } else if (digits.length === 9) {
+      digits = `94${digits}`;
     }
-    const encoded = encodeURIComponent(text);
-    return digits ? `https://wa.me/${digits}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
+
+    // Never open a generic WhatsApp chat when a student's number is missing/invalid.
+    return /^94\d{9}$/.test(digits) ? digits : null;
   };
+
+  const formatSriLankaWhatsAppUrl = (phone: string, text: string): string => {
+    const digits = normalizeSriLankaWhatsAppNumber(phone);
+    if (!digits) return '';
+    return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+  };
+
+  const getInvalidWhatsAppNumberMessage = () =>
+    lang === 'ta'
+      ? 'இந்த மாணவரின் WhatsApp எண் சரியாக இல்லை. முதலில் Student Details-இல் சரியான எண்ணைப் புதுப்பிக்கவும்.'
+      : 'This student has an invalid WhatsApp number. Update the correct number in Edit Student before sending.';
 
   const buildStudentWelcomeMessage = (
     stuName: string,
@@ -1100,6 +1117,7 @@ export default function TeacherMasterDashboard() {
   };
 
   const handleTeacherLogout = () => {
+    courseDetailsLoadRequestRef.current += 1;
     localStorage.removeItem('lms_teacher_session');
     setIsAuthenticated(false);
     setSelectedCourse(null);
@@ -1201,6 +1219,7 @@ export default function TeacherMasterDashboard() {
   };
 
   const handleOpenTopStudentManagement = async () => {
+    courseDetailsLoadRequestRef.current += 1;
     setMainView('student_management');
     setSelectedCourse(null);
     setEnrollClassSelections({});
@@ -1330,6 +1349,14 @@ export default function TeacherMasterDashboard() {
   };
 
   const openCourseManager = async (course: any) => {
+    if (selectedCourse?.id !== course.id) {
+      setStudents([]);
+      setSlips([]);
+      setActiveMeetings([]);
+      setMaterials([]);
+      setRecordings([]);
+      setQuizzes([]);
+    }
     setSelectedCourse(course);
     setClassStudentSearch('');
     setMeetingTopic(course.title + ' - Live Class');
@@ -1339,6 +1366,8 @@ export default function TeacherMasterDashboard() {
   };
 
   const loadCourseDetails = async (courseId: string) => {
+    const requestId = ++courseDetailsLoadRequestRef.current;
+    const isLatestRequest = () => requestId === courseDetailsLoadRequestRef.current;
     const activeMonth = currentMonth || getColomboDateInfo().currentMonth;
 
     // Fetch ALL scheduled Zoom meetings for this class (ordered by scheduled_start / created_at)
@@ -1348,6 +1377,7 @@ export default function TeacherMasterDashboard() {
       .eq('course_id', courseId)
       .order('scheduled_start', { ascending: true, nullsFirst: false })
       .order('created_at', { ascending: false });
+    if (!isLatestRequest()) return;
     setActiveMeetings(mtgs || []);
 
     const { data: slp } = await supabase
@@ -1355,12 +1385,14 @@ export default function TeacherMasterDashboard() {
       .select('*, students(full_name, index_number, whatsapp_number)')
       .eq('course_id', courseId)
       .order('submitted_at', { ascending: false });
+    if (!isLatestRequest()) return;
     if (slp) setSlips(slp);
 
     const { data: rawEnr, error: rawEnrErr } = await supabase
       .from('enrollments')
       .select('*')
       .eq('course_id', courseId);
+    if (!isLatestRequest()) return;
 
     if (rawEnrErr) {
       console.error('Enrollments fetch error:', rawEnrErr.message);
@@ -1374,6 +1406,7 @@ export default function TeacherMasterDashboard() {
         .from('students')
         .select('*')
         .in('id', studentIds);
+      if (!isLatestRequest()) return;
 
       const stuMap = new Map((stuRows || []).map((s: any) => [s.id, s]));
 
@@ -1414,6 +1447,7 @@ export default function TeacherMasterDashboard() {
       .select('*')
       .eq('course_id', courseId)
       .order('created_at', { ascending: false });
+    if (!isLatestRequest()) return;
     if (mat) setMaterials(mat);
 
     const { data: rec } = await supabase
@@ -1421,6 +1455,7 @@ export default function TeacherMasterDashboard() {
       .select('*')
       .eq('course_id', courseId)
       .order('uploaded_at', { ascending: false });
+    if (!isLatestRequest()) return;
     if (rec) setRecordings(rec);
 
     const { data: qz } = await supabase
@@ -1428,6 +1463,7 @@ export default function TeacherMasterDashboard() {
       .select('*, quiz_questions(count)')
       .eq('course_id', courseId)
       .order('created_at', { ascending: false });
+    if (!isLatestRequest()) return;
     if (qz) setQuizzes(qz);
   };
 
@@ -2032,6 +2068,10 @@ export default function TeacherMasterDashboard() {
           `_Verified Digital Progress Report • Science Hub - Jaffna_`;
 
     const waUrl = formatSriLankaWhatsAppUrl(stu.whatsapp_number, msg);
+    if (!waUrl) {
+      alert(getInvalidWhatsAppNumberMessage());
+      return;
+    }
     navigator.clipboard?.writeText(msg).catch(() => {});
     window.open(waUrl, '_blank', 'noopener,noreferrer');
   };
@@ -2499,7 +2539,15 @@ export default function TeacherMasterDashboard() {
 
   const handleAddStudent = async (e: React.FormEvent, forcedCourseId?: string) => {
     e.preventDefault();
-    if (!studentName.trim()) return;
+    const cleanName = studentName.trim();
+    const cleanPhone = studentPhone.trim();
+    if (!cleanName) return;
+
+    const normalizedInputPhone = normalizeSriLankaWhatsAppNumber(cleanPhone);
+    if (!normalizedInputPhone) {
+      alert('Please enter a valid Sri Lankan WhatsApp number, for example 0771234567 or +94771234567.');
+      return;
+    }
 
     const chosenClassEntries = Object.entries(enrollClassSelections) as [string, PaymentType][];
     const targetEnrollments: [string, PaymentType][] =
@@ -2517,73 +2565,175 @@ export default function TeacherMasterDashboard() {
     }
 
     const primaryCourseObj = courses.find((c) => c.id === targetEnrollments[0][0]) || selectedCourse || courses[0];
+    const cleanIndex = studentIndex.trim();
+
+    // Keep index lookup exact in practice: wildcard characters could make ILIKE
+    // match a different student's record.
+    if (cleanIndex.includes('%') || cleanIndex.includes('_')) {
+      alert('Please remove % and _ characters from the Index Number and try again.');
+      return;
+    }
+
+    const normalizeStudentName = (value: unknown) =>
+      String(value || '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
 
     setIsEnrollingStudent(true);
     try {
-      const cleanIndex = studentIndex.trim();
-      const cleanPhone = studentPhone.trim() || '0770000000';
-
       let targetStudent: any = null;
+      let autoIndex = cleanIndex;
+
       if (cleanIndex) {
-        const { data: existingByIndex } = await supabase
+        const { data: matchingStudents, error: lookupError } = await supabase
           .from('students')
-          .select('*')
+          .select('id, full_name, index_number, whatsapp_number, password')
           .ilike('index_number', cleanIndex)
-          .limit(1)
-          .maybeSingle();
+          .limit(2);
+
+        if (lookupError) throw new Error(`Index lookup failed: ${lookupError.message}`);
+        if ((matchingStudents || []).length > 1) {
+          throw new Error(`More than one student record uses Index Number "${cleanIndex}". Please ask an administrator to resolve the duplicate before sending credentials.`);
+        }
+
+        const existingByIndex = matchingStudents?.[0] || null;
         if (existingByIndex) {
+          const sameName = normalizeStudentName(existingByIndex.full_name) === normalizeStudentName(cleanName);
+          const existingPhone = normalizeSriLankaWhatsAppNumber(existingByIndex.whatsapp_number || '');
+          const samePhone = Boolean(existingPhone) && existingPhone === normalizedInputPhone;
+
+          // Previously, an existing index silently selected an old student's row.
+          // If the entered identity differs, stop before enrollment or WhatsApp.
+          if (!sameName || !samePhone) {
+            alert(
+              `Registration stopped: Index Number "${cleanIndex}" already belongs to ${existingByIndex.full_name || 'another student'}. ` +
+              'The name and WhatsApp number you entered do not match that student. Check the Index Number, or use Edit Student to update the existing record. No WhatsApp message was opened.'
+            );
+            return;
+          }
           targetStudent = existingByIndex;
+        }
+      } else {
+        // Generate an unused automatic index instead of risking a random collision.
+        for (let attempt = 0; attempt < 20; attempt += 1) {
+          const candidate = `ST-${Math.floor(1000 + Math.random() * 9000)}`;
+          const { data: matches, error: candidateError } = await supabase
+            .from('students')
+            .select('id')
+            .ilike('index_number', candidate)
+            .limit(1);
+          if (candidateError) throw new Error(`Could not generate Index Number: ${candidateError.message}`);
+          if (!matches || matches.length === 0) {
+            autoIndex = candidate;
+            break;
+          }
+        }
+        if (!autoIndex) {
+          throw new Error('Could not generate a unique Index Number. Please enter one manually.');
         }
       }
 
-      const autoIndex = cleanIndex || `ST-${Math.floor(1000 + Math.random() * 9000)}`;
       const autoPassword = studentCustomPass.trim() || Math.floor(100000 + Math.random() * 900000).toString();
 
       if (!targetStudent) {
-        const { data: newStu, error: err } = await supabase
+        const { data: newStu, error: insertError } = await supabase
           .from('students')
           .insert([
             {
               index_number: autoIndex,
-              full_name: studentName.trim(),
+              full_name: cleanName,
               whatsapp_number: cleanPhone,
               grade: primaryCourseObj?.grade || 'Grade 10',
               password: autoPassword
             }
           ])
-          .select()
+          .select('id, full_name, index_number, whatsapp_number, password')
           .single();
 
-        if (err || !newStu) {
-          throw new Error(err?.message || 'Could not create student record');
+        if (insertError || !newStu) {
+          throw new Error(insertError?.message || 'Could not create student record');
         }
         targetStudent = newStu;
       }
 
-      const { data: alreadyEnrolled } = await supabase
+      // Read existing memberships including inactive rows. If a previously removed
+      // class is selected again, reactivate its row rather than silently skipping it.
+      const { data: alreadyEnrolled, error: enrollmentLookupError } = await supabase
         .from('enrollments')
-        .select('course_id')
+        .select('id, course_id, is_active')
         .eq('student_id', targetStudent.id);
 
-      const existingIds = new Set((alreadyEnrolled || []).map((row: any) => row.course_id));
-      const newEnrollmentRows = targetEnrollments
-        .filter(([cId]) => !existingIds.has(cId))
-        .map(([cId, pType]) => ({
-          student_id: targetStudent.id,
-          course_id: cId,
-          is_active: true,
-          payment_type: pType,
-          is_free_card: pType === 'free'
-        }));
+      if (enrollmentLookupError) {
+        throw new Error(`Could not check existing class enrollments: ${enrollmentLookupError.message}`);
+      }
 
-      if (newEnrollmentRows.length > 0) {
-        const { error: enrInsertErr } = await supabase.from('enrollments').insert(newEnrollmentRows);
-        if (enrInsertErr) throw new Error(enrInsertErr.message);
+      const rowsByCourse = new Map<string, any[]>();
+      (alreadyEnrolled || []).forEach((row: any) => {
+        const key = String(row.course_id);
+        const rows = rowsByCourse.get(key) || [];
+        rows.push(row);
+        rowsByCourse.set(key, rows);
+      });
+
+      const rowsToInsert: any[] = [];
+      const rowsToReactivate: Array<{ id: string; paymentType: PaymentType }> = [];
+
+      targetEnrollments.forEach(([courseId, paymentType]) => {
+        const matchingRows = rowsByCourse.get(String(courseId)) || [];
+        const activeRow = matchingRows.find((row: any) => row.is_active !== false);
+        if (activeRow) return;
+
+        const inactiveRow = matchingRows.find((row: any) => row.is_active === false);
+        if (inactiveRow) {
+          rowsToReactivate.push({ id: inactiveRow.id, paymentType });
+        } else {
+          rowsToInsert.push({
+            student_id: targetStudent.id,
+            course_id: courseId,
+            is_active: true,
+            payment_type: paymentType,
+            is_free_card: paymentType === 'free'
+          });
+        }
+      });
+
+      for (const row of rowsToReactivate) {
+        const { error: reactivateError } = await supabase
+          .from('enrollments')
+          .update({
+            is_active: true,
+            payment_type: row.paymentType,
+            is_free_card: row.paymentType === 'free'
+          })
+          .eq('id', row.id);
+        if (reactivateError) throw new Error(`Could not reactivate class enrollment: ${reactivateError.message}`);
+      }
+
+      if (rowsToInsert.length > 0) {
+        const { error: insertEnrollmentError } = await supabase.from('enrollments').insert(rowsToInsert);
+        if (insertEnrollmentError) throw new Error(insertEnrollmentError.message);
       }
 
       const enrolledCourseNames = targetEnrollments
-        .map(([cId]) => courses.find((c) => c.id === cId)?.title || primaryCourseObj?.title || 'Class')
+        .map(([courseId]) => courses.find((course) => course.id === courseId)?.title || primaryCourseObj?.title || 'Class')
         .join(', ');
+
+      // The Student Login API uses password || whatsapp_number || '123456'.
+      // Use the exact same fallback in the WhatsApp message for existing records.
+      const finalPass = targetStudent.password || targetStudent.whatsapp_number || '123456';
+      const waUrl = formatSriLankaWhatsAppUrl(targetStudent.whatsapp_number, '');
+      if (!waUrl) {
+        throw new Error('The saved Student record does not contain a valid WhatsApp number. Update the Student details before sending credentials.');
+      }
+
+      const credText = buildStudentWelcomeMessage(
+        targetStudent.full_name,
+        targetStudent.index_number,
+        finalPass,
+        enrolledCourseNames
+      );
+      const finalWhatsAppUrl = formatSriLankaWhatsAppUrl(targetStudent.whatsapp_number, credText);
+      if (!finalWhatsAppUrl) {
+        throw new Error('The Student WhatsApp number is invalid. No message was opened.');
+      }
 
       setStudentName('');
       setStudentPhone('');
@@ -2601,15 +2751,6 @@ export default function TeacherMasterDashboard() {
         }
       }
 
-      const finalPass = targetStudent.password || autoPassword;
-      const credText = buildStudentWelcomeMessage(
-        targetStudent.full_name,
-        targetStudent.index_number,
-        finalPass,
-        enrolledCourseNames
-      );
-      const waUrl = formatSriLankaWhatsAppUrl(targetStudent.whatsapp_number, credText);
-
       navigator.clipboard?.writeText(credText).catch(() => {});
       setGeneratedCredModal({
         studentName: targetStudent.full_name,
@@ -2618,10 +2759,10 @@ export default function TeacherMasterDashboard() {
         password: finalPass,
         courseNames: enrolledCourseNames,
         messageText: credText,
-        whatsappUrl: waUrl
+        whatsappUrl: finalWhatsAppUrl
       });
 
-      window.open(waUrl, '_blank', 'noopener,noreferrer');
+      window.open(finalWhatsAppUrl, '_blank', 'noopener,noreferrer');
     } catch (err: any) {
       alert('Enrollment Error: ' + (err?.message || 'An error occurred'));
     } finally {
@@ -2630,6 +2771,17 @@ export default function TeacherMasterDashboard() {
   };
 
   const handleCopyStudentLogin = (st: any, customTitle?: string) => {
+    if (!st?.id || !st?.full_name || !st?.index_number) {
+      alert('Student details are incomplete. Refresh the student list and try again.');
+      return;
+    }
+
+    const waUrl = formatSriLankaWhatsAppUrl(st.whatsapp_number, '');
+    if (!waUrl) {
+      alert(getInvalidWhatsAppNumberMessage());
+      return;
+    }
+
     const titleLabel =
       customTitle ||
       selectedCourse?.title ||
@@ -2641,7 +2793,11 @@ export default function TeacherMasterDashboard() {
       finalPass,
       titleLabel
     );
-    const waUrl = formatSriLankaWhatsAppUrl(st.whatsapp_number, credText);
+    const finalWhatsAppUrl = formatSriLankaWhatsAppUrl(st.whatsapp_number, credText);
+    if (!finalWhatsAppUrl) {
+      alert(getInvalidWhatsAppNumberMessage());
+      return;
+    }
 
     navigator.clipboard?.writeText(credText).catch(() => {});
     setGeneratedCredModal({
@@ -2651,10 +2807,10 @@ export default function TeacherMasterDashboard() {
       password: finalPass,
       courseNames: titleLabel,
       messageText: credText,
-      whatsappUrl: waUrl
+      whatsappUrl: finalWhatsAppUrl
     });
 
-    window.open(waUrl, '_blank', 'noopener,noreferrer');
+    window.open(finalWhatsAppUrl, '_blank', 'noopener,noreferrer');
   };
 
   const handleUnlockDevice = async (studentId: string) => {
@@ -3175,7 +3331,7 @@ export default function TeacherMasterDashboard() {
         {/* Center Main Nav: Classes Hub | Student Management | Zoom Account */}
         <div className="flex items-center bg-[#070b14] p-1 rounded-2xl border border-slate-800 overflow-x-auto">
           <button
-            onClick={() => { setMainView('classes'); setSelectedCourse(null); }}
+            onClick={() => { courseDetailsLoadRequestRef.current += 1; setMainView('classes'); setSelectedCourse(null); }}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer whitespace-nowrap ${
               mainView === 'classes' ? 'bg-purple-600 text-white shadow-md' : 'text-slate-400 hover:text-white'
             }`}
